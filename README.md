@@ -27,7 +27,13 @@ graph TD
 Công cụ tạo sinh tài nguyên đồ họa pixel art chuyên sâu với đầy đủ tính năng của các phần mềm đồ họa chuyên nghiệp (Aseprite, Blender, Spine2D):
 
 #### 1. Pixel Canvas Editor & Viewport
-- **Công cụ cọ vẽ chuẩn studio**: `Pencil` (P), `Eraser` (E), `Paint Bucket` (G), `Eyedropper` (I), `Hand/Pan` (H hoặc giữ phím `Space`).
+- **Công cụ cọ vẽ chuẩn studio**: `Pencil` (P), `Eraser` (E), `Paint Bucket` (G), `Eyedropper` (I), `Marquee Selection` (M), `Hand/Pan` (H hoặc giữ phím `Space`).
+- **Vùng chọn & Biến đổi (Selection & Transform)**:
+  - **Marquee Rectangular Tool (`M`)**: Kéo thả để tạo vùng chọn viền động kiến bò (marching ants). Khi có vùng chọn, các công cụ cọ vẽ và thùng sơn chỉ tác động bên trong vùng giới hạn.
+  - **Di chuyển mảng pixel (Floating Selection)**: Kéo rê bên trong khung vùng chọn để nhấc nổi và di chuyển mảng pixel tự do trên canvas. Nhấp ra ngoài hoặc phím `Esc` để ghim (commit) pixel xuống layer.
+  - **Lật ngang / Lật dọc (Flip Horizontal / Vertical — `Shift + H` / `Shift + V`)**: Lật đối xứng mảng pixel trong vùng chọn (hoặc toàn bộ cel nếu không chọn vùng) ngay lập tức.
+  - **Xóa mảng pixel chọn (`Delete` / `Backspace`)**: Xóa nhanh vùng pixel được khoanh vùng mà không ảnh hưởng phần còn lại của frame.
+  - **Bỏ chọn (`Escape` hoặc `Ctrl + D`)**: Hủy vùng chọn an toàn.
 - **Kích thước nét cọ**: `1px`, `2px`, `3px`, `4px`, `6px`.
 - **Đối xứng gương (Mirror Symmetry)**: Vẽ phản chiếu qua trục X chỉ với 1 phím tắt (`X`).
 - **Pixel Grid thông minh**: Lưới pixel sắc nét bật/tắt tùy ý (`#`), tự động kích hoạt khi phóng to $\ge 400\%$.
@@ -136,6 +142,32 @@ Module chuyên sâu về hoạt ảnh 2D và máy trạng thái hoạt họa chu
 - **Arena điều khiển nhân vật**: Thử nghiệm chuyển động ngay trong studio bằng phím `WASD` / Mũi tên và phím `Space` (hành động).
 - **Locomotion 4 hướng**: Tự động chuyển đổi hướng nhìn và tư thế chạy theo vận tốc thực tế của người chơi.
 
+#### 5. Khứ Hồi Chỉnh Sửa Frame với Creator (Round-Trip Workflow)
+- **Chỉnh sửa frame trực tiếp từ Animator**:
+  - Rê chuột vào bất kỳ thẻ FrameCard nào trên Timeline để hiển thị nút thao tác nhanh `Edit in Creator` (biểu tượng cây bút), hoặc nhấn `Edit Frame in Creator` trong tab Inspector.
+  - Studio tự động chuyển sang Creator Module với kích thước và nội dung pixel chính xác của frame đó.
+- **Ghi đè ngược lại Sprite Sheet (Commit to Sheet)**:
+  - Thanh tiêu đề Creator hiển thị banner thông báo frame đang sửa kèm nút `Lưu vào Sheet` (màu xanh lục emerald).
+  - Khi nhấn `Lưu vào Sheet`, toàn bộ pixel sửa đổi sẽ được chắp vá (patch) chính xác vào đúng tọa độ của sprite sheet gốc, tự động cập nhật preview hoạt họa và mượt mà quay trở lại Animator Module!
+  - Nút `Hủy` cho phép thoát chế độ sửa frame an toàn bất cứ lúc nào.
+
+---
+
+### 💾 Quản Lý Dự Án & Tự Động Phục Hồi (Unified Project File & Auto-Save)
+
+- **File Dự Án Hợp Nhất G.R.I.D. (`.grid` / `.grid.json`)**:
+  - Lưu trữ và phục hồi toàn diện mọi khía cạnh của studio trong một file duy nhất:
+    - **Creator**: Toàn bộ các layer, frame, cấu trúc xương rig và tư thế pose.
+    - **Animator**: Toàn bộ các sprite sheet (ảnh nhúng Base64 nguyên gốc), danh sách frame đã cắt, clips hoạt họa Godot SpriteFrames và đồ thị trạng thái Mecanim.
+    - **Scene 3D**: Cấu hình môi trường 3D sandbox.
+  - Các nút `Open .grid` và `Save .grid` luôn sẵn sàng ngay trên thanh Header studio (`Ctrl + S` / `Ctrl + O`).
+- **Hệ Thống Tự Động Lưu Trữ (IndexedDB Auto-Save)**:
+  - Cơ chế tự động lưu ngầm (Debounced Auto-Save 2.5s) vào IndexedDB / LocalStorage mỗi khi có thay đổi.
+  - Chấm tròn trạng thái trên Header hiển thị trực quan: Đang lưu (vàng) / Đã lưu an toàn (xanh lục).
+- **Phục Hồi Sự Cố Thông Minh (Crash Recovery)**:
+  - Khi mở lại studio sau khi đóng tab hoặc gặp sự cố bất ngờ, banner phục hồi sẽ tự động xuất hiện: `Khôi phục phiên làm việc trước?` kèm thời gian lưu gần nhất.
+  - Nhấn `Khôi phục` để lập tức lấy lại toàn bộ tiến độ làm việc mà không làm mất bất kỳ sprite hay cấu hình animation nào.
+
 ---
 
 ### 🌐 Module 3: Scene (3D WebGL Sandbox & Billboard Locomotion)
@@ -204,10 +236,16 @@ npm run preview
 | `Alt + 1` / `F1` | Toàn hệ thống | Chuyển sang Module Creator |
 | `Alt + 2` / `F2` | Toàn hệ thống | Chuyển sang Module Animator |
 | `Alt + 3` / `F3` | Toàn hệ thống | Chuyển sang Module Scene 3D |
+| `Ctrl + S` | Toàn hệ thống | Lưu toàn bộ dự án sang file `.grid.json` |
+| `Ctrl + O` | Toàn hệ thống | Mở / nạp file dự án `.grid.json` |
 | `P` | Creator | Chọn công cụ Bút vẽ (Pencil) |
 | `E` | Creator | Chọn công cụ Cọ tẩy (Eraser) |
 | `G` | Creator | Chọn thùng sơn đổ màu (Paint Bucket) |
 | `I` | Creator | Chọn ống hút màu (Eyedropper) |
+| `M` | Creator | Chọn công cụ Vùng chọn hình chữ nhật (Marquee Selection) |
+| `Shift + H` | Creator | Lật ngang vùng chọn hoặc cel (Flip Horizontal) |
+| `Shift + V` | Creator | Lật dọc vùng chọn hoặc cel (Flip Vertical) |
+| `Escape` | Creator | Bỏ chọn vùng chọn (Deselect) |
 | `H` / `Space` | Creator / Animator | Công cụ Hand kéo rê khung nhìn (Pan) |
 | `B` / `R` | Creator | Bật / tắt chế độ Pose & Skeleton Rig |
 | `X` | Creator | Bật / tắt chế độ vẽ đối xứng gương qua trục X |
@@ -219,9 +257,9 @@ npm run preview
 | `Enter` | Creator (Rig Mode) | Nướng dáng pose thành frame mới (Bake Pose) |
 | `Ctrl + Z` | Toàn hệ thống | Hoàn tác (Undo) |
 | `Ctrl + Y` / `Ctrl+Shift+Z` | Toàn hệ thống | Làm lại (Redo) |
-| `Ctrl + D` | Animator / Creator | Nhân bản frame đang chọn |
+| `Ctrl + D` | Animator / Creator | Nhân bản frame đang chọn (hoặc bỏ chọn nếu đang có vùng chọn) |
 | `Shift + Delete` | Creator | Xóa sạch pixel của cel hiện tại (Clear Active Cel) |
-| `Delete` / `Backspace` | Toàn hệ thống | Xóa frame hoặc node đang chọn |
+| `Delete` / `Backspace` | Toàn hệ thống | Xóa pixel trong vùng chọn (Creator) hoặc xóa frame / node |
 | `WASD` / `Mũi tên` | Animator / Scene | Điều khiển nhân vật di chuyển 4 hướng |
 | `Space` | Animator / Scene | Kích hoạt hành động Attack / Action state |
 

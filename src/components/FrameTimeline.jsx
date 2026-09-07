@@ -27,6 +27,7 @@ export function FrameTimeline({
   onAddFrameToAnimation,
   onRemoveFrameFromAnimation,
   onReorderAnimationFrames,
+  onEditInCreator,
   isPlaying: controlledIsPlaying,
   onTogglePlay,
   playbackFrameIndex: controlledFrameIndex
@@ -121,6 +122,7 @@ export function FrameTimeline({
           onAddFrameToAnimation={onAddFrameToAnimation}
           onRemoveFrameFromAnimation={onRemoveFrameFromAnimation}
           onReorderAnimationFrames={onReorderAnimationFrames}
+          onEditInCreator={onEditInCreator}
         />
     </div>
   );

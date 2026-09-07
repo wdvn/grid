@@ -3,6 +3,7 @@ import { Download, X, Copy, Check, FileJson, Archive, Save, Sparkles, Network, C
 import confetti from 'canvas-confetti';
 import { generateAtlasJSON, downloadFramesZip, downloadFile } from '../utils/exportUtils';
 import { createDefaultCharacterGraph, generateEngineGraphExport } from '../utils/animationGraph';
+import { serializeGridProject, downloadGridProjectFile } from '../utils/projectFile';
 
 export function ExportModal({
   isOpen,
@@ -10,7 +11,10 @@ export function ExportModal({
   imageElement,
   imageDimensions,
   imageSrc,
-  frames
+  frames,
+  sheets = [],
+  animations = [],
+  onSaveGridProject
 }) {
   const [activeTab, setActiveTab] = useState('json'); // 'json' | 'zip' | 'project' | 'state_graph'
   const [engineFormat, setEngineFormat] = useState('unity'); // 'unity' | 'godot' | 'universal'
@@ -77,18 +81,26 @@ export function ExportModal({
   };
 
   const handleSaveProject = () => {
-    const projectData = JSON.stringify(
-      {
-        version: 1,
+    if (onSaveGridProject) {
+      onSaveGridProject();
+      triggerConfetti();
+      return;
+    }
+
+    const projectData = serializeGridProject({
+      projectName: 'G.R.I.D._Workspace',
+      sheets: sheets.length > 0 ? sheets : [{
+        id: 'sheet_default',
+        name: 'Default Sheet',
         imageSrc,
-        imageDimensions,
-        frames,
-        graphConfig
-      },
-      null,
-      2
-    );
-    downloadFile(projectData, 'project_workspace.spritesheet.json');
+        imageDimensions
+      }],
+      frames,
+      animations,
+      graphConfig
+    });
+
+    downloadGridProjectFile(projectData, 'G.R.I.D._Workspace.grid.json');
     triggerConfetti();
   };
 
@@ -149,7 +161,7 @@ export function ExportModal({
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Save size={14} /> Save Project (.json)
+            <Save size={14} /> Save Project (.grid)
           </button>
         </div>
 
@@ -286,9 +298,9 @@ export function ExportModal({
                 <Save size={32} />
               </div>
               <div className="space-y-1">
-                <h4 className="text-base font-bold text-slate-100">Save Project Workspace</h4>
+                <h4 className="text-base font-bold text-slate-100">Save G.R.I.D. Project (.grid.json)</h4>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Save the current sprite sheet, all sliced frames, state machine configuration, and pivots to resume work anytime.
+                  Save all sheets, sliced frames, Godot animations, Mecanim state machine, and 3D scene settings into one unified project file.
                 </p>
               </div>
 
@@ -297,7 +309,7 @@ export function ExportModal({
                 className="btn btn-primary px-6 py-2.5 text-sm mx-auto bg-purple-600 hover:bg-purple-500 border-none shadow-lg shadow-purple-500/25"
               >
                 <Save size={16} />
-                Download Project File (.spritesheet.json)
+                Download G.R.I.D. Project File (.grid.json)
               </button>
             </div>
           )}

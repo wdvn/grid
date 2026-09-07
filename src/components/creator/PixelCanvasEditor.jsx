@@ -14,6 +14,8 @@ import {
   Pause,
   Grid,
   FlipHorizontal,
+  FlipVertical,
+  BoxSelect,
   Focus,
   ZoomIn,
   ZoomOut,
@@ -83,12 +85,17 @@ export function PixelCanvasEditor({
   const overlayCanvasRef = useRef(null);
   const previewCanvasRef = useRef(null);
 
-  // Tools: 'pencil' | 'eraser' | 'bucket' | 'eyedropper' | 'hand'
+  // Tools: 'pencil' | 'eraser' | 'bucket' | 'eyedropper' | 'marquee' | 'hand'
   const [activeTool, setActiveTool] = useState('pencil');
   const [brushSize, setBrushSize] = useState(1); // 1, 2, 3, 4, 6px
   const [isSymmetryActive, setIsSymmetryActive] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [showOnionSkin, setShowOnionSkin] = useState(false);
+
+  // Marquee Selection state: { active, x, y, w, h, isMoving, moveStartMouse, origX, origY, floatingCanvas }
+  const [selection, setSelection] = useState(null);
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [selectStart, setSelectStart] = useState({ x: 0, y: 0 });
 
   // Viewport Transform: Zoom and Pan
   const [zoom, setZoom] = useState(8);
@@ -286,12 +293,52 @@ export function PixelCanvasEditor({
     ctx.globalAlpha = 1.0;
   }, [showOnionSkin, activeFrameIndex, frames, frameWidth, frameHeight]);
 
-  // Render Skeleton Rig Overlay Gizmo on top of canvas
+  // Render Skeleton Rig Overlay Gizmo & Marquee Selection on top of canvas
   useEffect(() => {
     const overlay = overlayCanvasRef.current;
     if (!overlay) return;
     const ctx = overlay.getContext('2d');
     ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    // 1. Render Marquee Selection & Floating Pixels
+    if (selection?.active) {
+      const sx = selection.x * zoom;
+      const sy = selection.y * zoom;
+      const sw = selection.w * zoom;
+      const sh = selection.h * zoom;
+
+      // Draw floating canvas if moving
+      if (selection.floatingCanvas) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(selection.floatingCanvas, sx, sy, sw, sh);
+        ctx.restore();
+      }
+
+      // Draw dashed selection border (marching ants style)
+      ctx.save();
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeRect(sx, sy, sw, sh);
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineDashOffset = 4;
+      ctx.strokeRect(sx, sy, sw, sh);
+
+      // Dimension Tag
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      const tagH = 16;
+      const tagW = 68;
+      const tagY = sy >= tagH + 2 ? sy - tagH - 2 : sy + sh + 2;
+      ctx.fillRect(sx, tagY, tagW, tagH);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.strokeRect(sx, tagY, tagW, tagH);
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`${selection.w}×${selection.h}px`, sx + 4, tagY + 12);
+      ctx.restore();
+    }
 
     if (editorMode !== 'rig' || !showBonesOverlay || bones.length === 0) return;
 
@@ -383,7 +430,7 @@ export function PixelCanvasEditor({
         ctx.shadowBlur = 0;
       }
     });
-  }, [editorMode, showBonesOverlay, bones, fkResult, selectedBoneId, hoverBone, zoom]);
+  }, [editorMode, showBonesOverlay, bones, fkResult, selectedBoneId, hoverBone, zoom, selection]);
 
   // Save history snapshot of active layer
   const saveSnapshot = useCallback(() => {
@@ -397,6 +444,18 @@ export function PixelCanvasEditor({
   // Draw a single pixel block at (x, y) with symmetry support on active layer
   const drawPixelAt = useCallback((ctx, x, y, color, isErase = false) => {
     if (x < 0 || x >= frameWidth || y < 0 || y >= frameHeight) return;
+
+    // Restrict drawing to inside marquee selection if active
+    if (selection?.active) {
+      if (
+        x < selection.x ||
+        x >= selection.x + selection.w ||
+        y < selection.y ||
+        y >= selection.y + selection.h
+      ) {
+        return;
+      }
+    }
 
     // Aseprite Alpha Lock (Preserve Transparency)
     if (activeLayer?.alphaLocked) {
@@ -415,16 +474,30 @@ export function PixelCanvasEditor({
 
     if (isSymmetryActive) {
       const symX = frameWidth - 1 - x;
-      if (isErase) {
-        ctx.clearRect(symX, y, 1, 1);
-      } else {
-        ctx.fillStyle = color;
-        ctx.fillRect(symX, y, 1, 1);
+      // Also check symmetry pixel against selection if active
+      let allowSym = true;
+      if (selection?.active) {
+        if (
+          symX < selection.x ||
+          symX >= selection.x + selection.w ||
+          y < selection.y ||
+          y >= selection.y + selection.h
+        ) {
+          allowSym = false;
+        }
+      }
+      if (allowSym) {
+        if (isErase) {
+          ctx.clearRect(symX, y, 1, 1);
+        } else {
+          ctx.fillStyle = color;
+          ctx.fillRect(symX, y, 1, 1);
+        }
       }
     }
 
     ctx.globalCompositeOperation = 'source-over';
-  }, [frameWidth, frameHeight, isSymmetryActive, activeLayer?.alphaLocked]);
+  }, [frameWidth, frameHeight, isSymmetryActive, activeLayer?.alphaLocked, selection]);
 
   // Draw brush stamp of size `brushSize`
   const drawBrushStamp = useCallback((ctx, cx, cy, color, isErase = false) => {
@@ -489,6 +562,18 @@ export function PixelCanvasEditor({
   const floodFill = useCallback((targetX, targetY, fillColor) => {
     if (!activeLayer || !activeLayer.canvas || activeLayer.locked || !activeLayer.visible) return;
 
+    // Restrict floodFill target to inside selection if active
+    if (selection?.active) {
+      if (
+        targetX < selection.x ||
+        targetX >= selection.x + selection.w ||
+        targetY < selection.y ||
+        targetY >= selection.y + selection.h
+      ) {
+        return;
+      }
+    }
+
     const ctx = activeLayer.canvas.getContext('2d');
     const imgData = ctx.getImageData(0, 0, frameWidth, frameHeight);
     const data = imgData.data;
@@ -546,6 +631,16 @@ export function PixelCanvasEditor({
       for (let i = 0; i < neighbors.length; i++) {
         const [nx, ny] = neighbors[i];
         if (nx >= 0 && nx < frameWidth && ny >= 0 && ny < frameHeight) {
+          if (selection?.active) {
+            if (
+              nx < selection.x ||
+              nx >= selection.x + selection.w ||
+              ny < selection.y ||
+              ny >= selection.y + selection.h
+            ) {
+              continue;
+            }
+          }
           const nIndex = ny * frameWidth + nx;
           if (!seen[nIndex]) {
             seen[nIndex] = 1;
@@ -559,7 +654,7 @@ export function PixelCanvasEditor({
 
     ctx.putImageData(imgData, 0, 0);
     onUpdateActiveLayerCanvas?.(activeLayer.canvas);
-  }, [activeLayer, frameWidth, frameHeight, saveSnapshot, onUpdateActiveLayerCanvas]);
+  }, [activeLayer, frameWidth, frameHeight, saveSnapshot, onUpdateActiveLayerCanvas, selection]);
 
   // Find bone near a canvas coordinate (in pixels)
   const findBoneAtPoint = useCallback((pt) => {
@@ -600,6 +695,102 @@ export function PixelCanvasEditor({
     }
     return null;
   }, [bones, fkResult, zoom]);
+
+  // Commit any floating selection pixels permanently onto active layer canvas
+  const commitFloatingSelection = useCallback(() => {
+    if (!selection?.floatingCanvas || !activeLayer?.canvas) return;
+    const ctx = activeLayer.canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(selection.floatingCanvas, selection.x, selection.y);
+    onUpdateActiveLayerCanvas?.(activeLayer.canvas);
+    setSelection((prev) => (prev ? { ...prev, floatingCanvas: null } : null));
+  }, [selection, activeLayer, onUpdateActiveLayerCanvas]);
+
+  // Delete/Clear pixels inside the active selection
+  const deleteSelectedPixels = useCallback(() => {
+    if (!selection?.active || !activeLayer?.canvas) return;
+    saveSnapshot();
+    if (selection.floatingCanvas) {
+      setSelection(null);
+    } else {
+      const ctx = activeLayer.canvas.getContext('2d');
+      ctx.clearRect(selection.x, selection.y, selection.w, selection.h);
+      onUpdateActiveLayerCanvas?.(activeLayer.canvas);
+      setSelection(null);
+    }
+  }, [selection, activeLayer, saveSnapshot, onUpdateActiveLayerCanvas]);
+
+  // Flip selection or entire active cel horizontally / vertically
+  const flipSelection = useCallback((isVertical = false) => {
+    if (!activeLayer?.canvas || activeLayer.locked) return;
+    saveSnapshot();
+    const ctx = activeLayer.canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    if (selection?.active) {
+      const sw = Math.max(1, selection.w);
+      const sh = Math.max(1, selection.h);
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = sw;
+      tempCanvas.height = sh;
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCtx.imageSmoothingEnabled = false;
+
+      if (selection.floatingCanvas) {
+        tempCtx.save();
+        if (isVertical) {
+          tempCtx.scale(1, -1);
+          tempCtx.drawImage(selection.floatingCanvas, 0, -sh);
+        } else {
+          tempCtx.scale(-1, 1);
+          tempCtx.drawImage(selection.floatingCanvas, -sw, 0);
+        }
+        tempCtx.restore();
+
+        const newFloating = document.createElement('canvas');
+        newFloating.width = sw;
+        newFloating.height = sh;
+        const nfc = newFloating.getContext('2d');
+        nfc.imageSmoothingEnabled = false;
+        nfc.drawImage(tempCanvas, 0, 0);
+        setSelection((prev) => ({ ...prev, floatingCanvas: newFloating }));
+      } else {
+        tempCtx.save();
+        if (isVertical) {
+          tempCtx.scale(1, -1);
+          tempCtx.drawImage(activeLayer.canvas, selection.x, selection.y, sw, sh, 0, -sh, sw, sh);
+        } else {
+          tempCtx.scale(-1, 1);
+          tempCtx.drawImage(activeLayer.canvas, selection.x, selection.y, sw, sh, -sw, 0, sw, sh);
+        }
+        tempCtx.restore();
+
+        ctx.clearRect(selection.x, selection.y, sw, sh);
+        ctx.drawImage(tempCanvas, selection.x, selection.y);
+        onUpdateActiveLayerCanvas?.(activeLayer.canvas);
+      }
+    } else {
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = frameWidth;
+      tempCanvas.height = frameHeight;
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCtx.imageSmoothingEnabled = false;
+
+      tempCtx.save();
+      if (isVertical) {
+        tempCtx.scale(1, -1);
+        tempCtx.drawImage(activeLayer.canvas, 0, -frameHeight);
+      } else {
+        tempCtx.scale(-1, 1);
+        tempCtx.drawImage(activeLayer.canvas, -frameWidth, 0);
+      }
+      tempCtx.restore();
+
+      ctx.clearRect(0, 0, frameWidth, frameHeight);
+      ctx.drawImage(tempCanvas, 0, 0);
+      onUpdateActiveLayerCanvas?.(activeLayer.canvas);
+    }
+  }, [selection, activeLayer, saveSnapshot, onUpdateActiveLayerCanvas, frameWidth, frameHeight]);
 
   // Mouse Handlers
   const handleMouseDown = (e) => {
@@ -642,6 +833,68 @@ export function PixelCanvasEditor({
 
       const coord = getPixelCoord(e);
       if (!coord) return;
+
+      if (activeTool === 'marquee') {
+        const isInside =
+          selection?.active &&
+          coord.x >= selection.x &&
+          coord.x < selection.x + selection.w &&
+          coord.y >= selection.y &&
+          coord.y < selection.y + selection.h;
+
+        if (isInside) {
+          // If clicking inside selection, start moving it
+          if (!selection.floatingCanvas) {
+            saveSnapshot();
+            const sw = Math.max(1, selection.w);
+            const sh = Math.max(1, selection.h);
+            const fc = document.createElement('canvas');
+            fc.width = sw;
+            fc.height = sh;
+            const fctx = fc.getContext('2d');
+            fctx.imageSmoothingEnabled = false;
+            fctx.drawImage(activeLayer.canvas, selection.x, selection.y, sw, sh, 0, 0, sw, sh);
+
+            const ctx = activeLayer.canvas.getContext('2d');
+            ctx.clearRect(selection.x, selection.y, sw, sh);
+            onUpdateActiveLayerCanvas?.(activeLayer.canvas);
+
+            setSelection((prev) => ({
+              ...prev,
+              isMoving: true,
+              moveStartMouse: coord,
+              origX: prev.x,
+              origY: prev.y,
+              floatingCanvas: fc
+            }));
+          } else {
+            setSelection((prev) => ({
+              ...prev,
+              isMoving: true,
+              moveStartMouse: coord,
+              origX: prev.x,
+              origY: prev.y
+            }));
+          }
+        } else {
+          // Clicking outside: commit any floating selection and start new marquee selection
+          if (selection?.floatingCanvas) {
+            commitFloatingSelection();
+          }
+          setIsSelecting(true);
+          setSelectStart(coord);
+          setSelection({
+            active: true,
+            x: coord.x,
+            y: coord.y,
+            w: 1,
+            h: 1,
+            isMoving: false,
+            floatingCanvas: null
+          });
+        }
+        return;
+      }
 
       saveSnapshot();
       setIsDrawing(true);
@@ -730,6 +983,37 @@ export function PixelCanvasEditor({
       return;
     }
 
+    // Draw Mode: Marquee tool move or box drag
+    if (editorMode === 'draw' && activeTool === 'marquee') {
+      if (isSelecting && coord) {
+        const minX = Math.max(0, Math.min(selectStart.x, coord.x));
+        const maxX = Math.min(frameWidth - 1, Math.max(selectStart.x, coord.x));
+        const minY = Math.max(0, Math.min(selectStart.y, coord.y));
+        const maxY = Math.min(frameHeight - 1, Math.max(selectStart.y, coord.y));
+        setSelection({
+          active: true,
+          x: minX,
+          y: minY,
+          w: maxX - minX + 1,
+          h: maxY - minY + 1,
+          isMoving: false,
+          floatingCanvas: null
+        });
+        return;
+      }
+      if (selection?.isMoving && selection.moveStartMouse && coord) {
+        const dx = coord.x - selection.moveStartMouse.x;
+        const dy = coord.y - selection.moveStartMouse.y;
+        setSelection((prev) => ({
+          ...prev,
+          x: prev.origX + dx,
+          y: prev.origY + dy
+        }));
+        return;
+      }
+      return;
+    }
+
     // Draw Mode Mouse Move
     if (!isDrawing || !coord || !activeLayer || activeLayer.locked || !activeLayer.visible) return;
 
@@ -758,6 +1042,16 @@ export function PixelCanvasEditor({
       return;
     }
 
+    if (isSelecting) {
+      setIsSelecting(false);
+      if (selection && (selection.w <= 0 || selection.h <= 0)) {
+        setSelection(null);
+      }
+    }
+    if (selection?.isMoving) {
+      setSelection((prev) => (prev ? { ...prev, isMoving: false } : null));
+    }
+
     if (isDrawing) {
       setIsDrawing(false);
       lastPixelRef.current = null;
@@ -773,6 +1067,13 @@ export function PixelCanvasEditor({
 
     if (isPanning) setIsPanning(false);
     if (dragBoneState) setDragBoneState(null);
+
+    if (isSelecting) {
+      setIsSelecting(false);
+    }
+    if (selection?.isMoving) {
+      setSelection((prev) => (prev ? { ...prev, isMoving: false } : null));
+    }
 
     if (isDrawing) {
       setIsDrawing(false);
@@ -851,11 +1152,26 @@ export function PixelCanvasEditor({
         return;
       }
 
-      // Duplicate Frame (Ctrl+D / Cmd+D)
+      // Deselect or Duplicate Frame (Ctrl+D / Cmd+D)
       if (isCtrlOrCmd && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
-        onDuplicateFrame?.();
+        if (selection?.active) {
+          commitFloatingSelection();
+          setSelection(null);
+        } else {
+          onDuplicateFrame?.();
+        }
         return;
+      }
+
+      // Escape key: Cancel selection or commit floating
+      if (e.key === 'Escape') {
+        if (selection?.active) {
+          e.preventDefault();
+          commitFloatingSelection();
+          setSelection(null);
+          return;
+        }
       }
 
       // Clear Active Cel (Shift+Delete / Shift+Backspace)
@@ -865,16 +1181,40 @@ export function PixelCanvasEditor({
         return;
       }
 
-      // Delete Frame (Delete / Backspace without Shift)
+      // Delete Selection Pixels or Delete Frame (Delete / Backspace without Shift)
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
+        if (selection?.active) {
+          deleteSelectedPixels();
+          return;
+        }
         onDeleteFrame?.();
+        return;
+      }
+
+      // Shift+H: Flip Horizontal, Shift+V: Flip Vertical
+      if (e.shiftKey && (e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        flipSelection(false);
+        return;
+      }
+      if (e.shiftKey && (e.key === 'v' || e.key === 'V')) {
+        e.preventDefault();
+        flipSelection(true);
         return;
       }
 
       // Tools & Toggles (when not holding Ctrl/Cmd or Alt)
       if (!isCtrlOrCmd && !e.altKey) {
         const keyLower = e.key.toLowerCase();
+
+        // Marquee Selection Tool (M)
+        if (keyLower === 'm') {
+          e.preventDefault();
+          setActiveTool('marquee');
+          if (editorMode !== 'draw') onSelectEditorMode?.('draw');
+          return;
+        }
 
         // Onion Skinning Toggle (O)
         if (keyLower === 'o') {
@@ -1011,7 +1351,11 @@ export function PixelCanvasEditor({
     frameWidth,
     frameHeight,
     onUpdateActiveLayerCanvas,
-    handleAutoFitZoom
+    handleAutoFitZoom,
+    selection,
+    commitFloatingSelection,
+    deleteSelectedPixels,
+    flipSelection
   ]);
 
   // Live Strip Preview Loop
@@ -1049,6 +1393,20 @@ export function PixelCanvasEditor({
       if (hoverBone) return hoverBone.part === 'tip' ? 'cursor-grab' : 'cursor-move';
       return 'cursor-default';
     }
+    if (activeTool === 'marquee') {
+      if (selection?.isMoving) return 'cursor-grabbing';
+      if (
+        hoverPixel &&
+        selection?.active &&
+        hoverPixel.x >= selection.x &&
+        hoverPixel.x < selection.x + selection.w &&
+        hoverPixel.y >= selection.y &&
+        hoverPixel.y < selection.y + selection.h
+      ) {
+        return 'cursor-move';
+      }
+      return 'cursor-crosshair';
+    }
     if (activeLayer?.locked) return 'cursor-not-allowed';
     return 'cursor-crosshair';
   };
@@ -1067,8 +1425,9 @@ export function PixelCanvasEditor({
                 {activeTool === 'eraser' && <Eraser size={12} />}
                 {activeTool === 'bucket' && <PaintBucket size={12} />}
                 {activeTool === 'eyedropper' && <Pipette size={12} />}
+                {activeTool === 'marquee' && <BoxSelect size={12} className="text-cyan-400" />}
                 {activeTool === 'hand' && <Hand size={12} />}
-                <span className="capitalize">{activeTool}</span>
+                <span className="capitalize">{activeTool === 'marquee' ? 'Marquee (M)' : activeTool}</span>
               </div>
 
               {/* Brush Size Selector */}
@@ -1098,6 +1457,45 @@ export function PixelCanvasEditor({
                 />
                 <span className="text-[10px] font-mono text-slate-300 uppercase">{activeColor}</span>
               </div>
+
+              {/* Flip Horizontal & Flip Vertical Tools */}
+              <div className="h-6 flex items-center bg-slate-950 px-1 rounded border border-white/10 gap-0.5 flex-shrink-0">
+                <button
+                  onClick={() => flipSelection(false)}
+                  className="h-5 px-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-cyan-300 text-[10px] flex items-center gap-1 transition-colors"
+                  title="Flip Horizontal (Shift+H): Flips active selection or whole frame"
+                >
+                  <FlipHorizontal size={11} className="text-cyan-400" />
+                  <span>Flip H</span>
+                </button>
+                <div className="w-px h-3 bg-white/10" />
+                <button
+                  onClick={() => flipSelection(true)}
+                  className="h-5 px-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-cyan-300 text-[10px] flex items-center gap-1 transition-colors"
+                  title="Flip Vertical (Shift+V): Flips active selection or whole frame"
+                >
+                  <FlipVertical size={11} className="text-cyan-400" />
+                  <span>Flip V</span>
+                </button>
+              </div>
+
+              {/* Active Selection Badge & Deselect Action */}
+              {selection?.active && (
+                <div className="h-6 flex items-center gap-1.5 bg-cyan-950/70 border border-cyan-500/40 px-2 rounded text-[10px] text-cyan-300 font-mono flex-shrink-0">
+                  <BoxSelect size={11} className="text-cyan-400" />
+                  <span>{selection.w}×{selection.h}</span>
+                  <button
+                    onClick={() => {
+                      commitFloatingSelection();
+                      setSelection(null);
+                    }}
+                    className="hover:text-white hover:bg-cyan-800/40 px-1 py-0.5 rounded text-[9px] uppercase font-bold text-cyan-200"
+                    title="Deselect (Escape / Ctrl+D)"
+                  >
+                    Esc
+                  </button>
+                </div>
+              )}
 
               {/* Active Layer Quick Selector */}
               <div className="h-6 flex items-center gap-1 bg-slate-900 px-2 rounded border border-white/10 text-xs text-slate-300">
@@ -1221,6 +1619,7 @@ export function PixelCanvasEditor({
             { id: 'eraser', icon: Eraser, title: 'Eraser Tool (E)' },
             { id: 'bucket', icon: PaintBucket, title: 'Paint Bucket (G)' },
             { id: 'eyedropper', icon: Pipette, title: 'Color Eyedropper (I)' },
+            { id: 'marquee', icon: BoxSelect, title: 'Marquee Selection Tool (M)' },
             { id: 'hand', icon: Hand, title: 'Hand / Pan Tool (H / Space)' }
           ].map((tool) => {
             const Icon = tool.icon;

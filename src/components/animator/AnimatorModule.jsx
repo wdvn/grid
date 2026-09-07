@@ -54,7 +54,8 @@ export function AnimatorModule({
   isAnimationPlaying,
   onTogglePlay,
   playbackFrameIndex,
-  onFrameIndexChange
+  onFrameIndexChange,
+  onEditInCreator
 }) {
   const activeAnimation = animations.find((a) => a.id === selectedAnimationId) || animations[0];
 
@@ -80,6 +81,7 @@ export function AnimatorModule({
           onMoveFrameOrder={onMoveFrameOrder}
           imageDimensions={imageDimensions}
           sheetMap={sheetMap}
+          onEditInCreator={onEditInCreator}
         />
 
         {/* Center Column: Interactive Sprite Sheet Canvas with Multi-Sheet Tab Bar */}
@@ -155,6 +157,7 @@ export function AnimatorModule({
           isPlaying={isAnimationPlaying}
           onTogglePlay={onTogglePlay}
           playbackFrameIndex={playbackFrameIndex}
+          onEditInCreator={onEditInCreator}
         />
       </footer>
     </div>

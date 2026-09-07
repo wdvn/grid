@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Edit3 } from 'lucide-react';
 import { FrameThumbnail } from './FrameThumbnail';
 
 /**
@@ -17,7 +17,8 @@ export const FrameCard = React.memo(function FrameCard({
   onSelectFrame,
   onMoveEarlier,
   onMoveLater,
-  onRemove
+  onRemove,
+  onEditInCreator
 }) {
   const sheet = frame.sheetId && sheetMap ? sheetMap.get(frame.sheetId) : null;
   const effectiveImageElement = sheet?.imageElement || imageElement;
@@ -87,6 +88,17 @@ export const FrameCard = React.memo(function FrameCard({
           title="Move frame earlier"
         >
           <ChevronLeft size={12} />
+        </button>
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditInCreator?.(frame);
+          }}
+          className="p-1 rounded bg-amber-600 hover:bg-amber-500 text-white shadow"
+          title="Edit this frame in Creator Module (✏️)"
+        >
+          <Edit3 size={12} />
         </button>
 
         <button

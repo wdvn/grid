@@ -27,10 +27,15 @@ import {
   autoSegmentLayerToBones
 } from '../../utils/skeletonRig';
 
-export function CreatorModule({ onSendToAnimator }) {
+export function CreatorModule({
+  onSendToAnimator,
+  editingSourceFrame = null,
+  onCommitFrameToSheet = null,
+  onCancelEditFrame = null
+}) {
   // Canvas Dimensions: Default 96x96 for smaller pixels and high-density detail!
-  const [resolutionW, setResolutionW] = useState(96);
-  const [resolutionH, setResolutionH] = useState(96);
+  const [resolutionW, setResolutionW] = useState(editingSourceFrame?.w || 96);
+  const [resolutionH, setResolutionH] = useState(editingSourceFrame?.h || 96);
 
   // Active Studio Mode: 'draw' | 'rig'
   const [editorMode, setEditorMode] = useState('draw');
@@ -165,10 +170,296 @@ export function CreatorModule({ onSendToAnimator }) {
     setTimeout(() => setNotification(null), 2000);
   };
 
-  // Initialize with High-Detail preset on mount (96x96 default)
+  // High-Density Procedural Sprite Generation Presets
+  // Knight is generated with dedicated layers matching the skeleton rig!
+  const generateProceduralPreset = (presetType, targetW = resolutionW, targetH = resolutionH) => {
+    const count = presetType === 'coin' ? 6 : 4;
+    const newFrames = [];
+    setResolutionW(targetW);
+    setResolutionH(targetH);
+
+    const s = targetW / 32; // Scale factor relative to 32px base
+
+    for (let i = 0; i < count; i++) {
+      const cx = targetW / 2;
+      const cy = targetH / 2;
+
+      if (presetType === 'knight' || presetType === 'hero') {
+        // High-Detail Armored Knight with pre-separated body layers!
+        setAssetName(`Pixel_Knight_HD_${targetW}x${targetH}`);
+        const bob = i % 2 === 0 ? 0 : -Math.floor(1.5 * s);
+        const legStep = (i % 4) * (2 * s) - 3 * s;
+
+        // Layer 1: Cape & Shadow
+        const cCape = document.createElement('canvas');
+        cCape.width = targetW;
+        cCape.height = targetH;
+        const ctxCape = cCape.getContext('2d');
+        ctxCape.imageSmoothingEnabled = false;
+
+        // Shadow
+        ctxCape.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctxCape.beginPath();
+        ctxCape.ellipse(cx, targetH - 4 * s, 8 * s, 2.5 * s, 0, 0, Math.PI * 2);
+        ctxCape.fill();
+
+        // Flowing Red Cape
+        ctxCape.fillStyle = '#991b1b';
+        ctxCape.fillRect(Math.floor(cx - 7 * s), Math.floor(cy - 4 * s + bob), Math.floor(5 * s), Math.floor(12 * s));
+        ctxCape.fillStyle = '#ef4444';
+        ctxCape.fillRect(Math.floor(cx - 6 * s), Math.floor(cy - 2 * s + bob), Math.floor(3 * s), Math.floor(10 * s));
+
+        // Layer 2: Legs & Sabatons
+        const cLegs = document.createElement('canvas');
+        cLegs.width = targetW;
+        cLegs.height = targetH;
+        const ctxLegs = cLegs.getContext('2d');
+        ctxLegs.imageSmoothingEnabled = false;
+
+        ctxLegs.fillStyle = '#1e293b';
+        ctxLegs.fillRect(Math.floor(cx - 4 * s + legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(7 * s));
+        ctxLegs.fillRect(Math.floor(cx + 1 * s - legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(7 * s));
+        ctxLegs.fillStyle = '#f59e0b';
+        ctxLegs.fillRect(Math.floor(cx - 4 * s + legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(1.5 * s));
+        ctxLegs.fillRect(Math.floor(cx + 1 * s - legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(1.5 * s));
+
+        // Layer 3: Torso & Pauldrons
+        const cTorso = document.createElement('canvas');
+        cTorso.width = targetW;
+        cTorso.height = targetH;
+        const ctxTorso = cTorso.getContext('2d');
+        ctxTorso.imageSmoothingEnabled = false;
+
+        // Steel Breastplate Torso
+        ctxTorso.fillStyle = '#334155';
+        ctxTorso.fillRect(Math.floor(cx - 5 * s), Math.floor(cy - 4 * s + bob), Math.floor(10 * s), Math.floor(10 * s));
+        ctxTorso.fillStyle = '#64748b';
+        ctxTorso.fillRect(Math.floor(cx - 3 * s), Math.floor(cy - 3 * s + bob), Math.floor(6 * s), Math.floor(7 * s));
+        ctxTorso.fillStyle = '#cbd5e1';
+        ctxTorso.fillRect(Math.floor(cx - 1 * s), Math.floor(cy - 2 * s + bob), Math.floor(2 * s), Math.floor(5 * s));
+
+        // Golden Pauldrons
+        ctxTorso.fillStyle = '#f59e0b';
+        ctxTorso.fillRect(Math.floor(cx - 7 * s), Math.floor(cy - 4 * s + bob), Math.floor(3 * s), Math.floor(4 * s));
+        ctxTorso.fillRect(Math.floor(cx + 4 * s), Math.floor(cy - 4 * s + bob), Math.floor(3 * s), Math.floor(4 * s));
+
+        // Layer 4: Head & Great Helm
+        const cHead = document.createElement('canvas');
+        cHead.width = targetW;
+        cHead.height = targetH;
+        const ctxHead = cHead.getContext('2d');
+        ctxHead.imageSmoothingEnabled = false;
+
+        ctxHead.fillStyle = '#475569';
+        ctxHead.fillRect(Math.floor(cx - 4 * s), Math.floor(cy - 12 * s + bob), Math.floor(8 * s), Math.floor(8 * s));
+        ctxHead.fillStyle = '#94a3b8';
+        ctxHead.fillRect(Math.floor(cx - 2 * s), Math.floor(cy - 11 * s + bob), Math.floor(4 * s), Math.floor(6 * s));
+
+        // Golden Plume
+        ctxHead.fillStyle = '#eab308';
+        ctxHead.fillRect(Math.floor(cx - 1.5 * s), Math.floor(cy - 15 * s + bob), Math.floor(3 * s), Math.floor(3.5 * s));
+        ctxHead.fillStyle = '#fef08a';
+        ctxHead.fillRect(Math.floor(cx - 0.5 * s), Math.floor(cy - 15 * s + bob), Math.floor(1 * s), Math.floor(3 * s));
+
+        // Visor slit
+        ctxHead.fillStyle = '#0f172a';
+        ctxHead.fillRect(Math.floor(cx - 1.5 * s), Math.floor(cy - 8.5 * s + bob), Math.floor(5 * s), Math.floor(2 * s));
+        ctxHead.fillRect(Math.floor(cx + 0.5 * s), Math.floor(cy - 8.5 * s + bob), Math.floor(1.5 * s), Math.floor(4 * s));
+
+        // Layer 5: Weapon & Arms
+        const cArms = document.createElement('canvas');
+        cArms.width = targetW;
+        cArms.height = targetH;
+        const ctxArms = cArms.getContext('2d');
+        ctxArms.imageSmoothingEnabled = false;
+
+        // Gleaming Broadsword
+        ctxArms.fillStyle = '#cbd5e1';
+        ctxArms.fillRect(Math.floor(cx + 7 * s), Math.floor(cy - 8 * s + bob), Math.floor(2 * s), Math.floor(14 * s));
+        ctxArms.fillStyle = '#ffffff';
+        ctxArms.fillRect(Math.floor(cx + 7.5 * s), Math.floor(cy - 7 * s + bob), Math.floor(1 * s), Math.floor(10 * s));
+        ctxArms.fillStyle = '#f59e0b';
+        ctxArms.fillRect(Math.floor(cx + 5 * s), Math.floor(cy + 1 * s + bob), Math.floor(6 * s), Math.floor(2 * s));
+        ctxArms.fillRect(Math.floor(cx + 7 * s), Math.floor(cy + 5 * s + bob), Math.floor(2 * s), Math.floor(2 * s));
+
+        const knightLayers = [
+          { id: `layer_cape_${i}`, name: 'Cape & Shadow', visible: true, locked: false, opacity: 1, canvas: cCape },
+          { id: `layer_legs_${i}`, name: 'Legs', visible: true, locked: false, opacity: 1, canvas: cLegs },
+          { id: `layer_torso_${i}`, name: 'Torso', visible: true, locked: false, opacity: 1, canvas: cTorso },
+          { id: `layer_head_${i}`, name: 'Head', visible: true, locked: false, opacity: 1, canvas: cHead },
+          { id: `layer_arms_${i}`, name: 'Arms & Weapon', visible: true, locked: false, opacity: 1, canvas: cArms }
+        ];
+
+        const knightFrame = createFrameFromLayers(
+          `knight_f${i}`,
+          knightLayers,
+          'biped',
+          targetW,
+          targetH
+        );
+        newFrames.push(knightFrame);
+
+      } else {
+        // Slime, Coin, Ghost (Single Base Layer)
+        const c = document.createElement('canvas');
+        c.width = targetW;
+        c.height = targetH;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        if (presetType === 'slime') {
+          setAssetName(`Pixel_Slime_${targetW}x${targetH}`);
+          const squish = Math.sin((i / count) * Math.PI * 2) * (3 * s);
+          const rx = 10 * s + squish;
+          const ry = 9 * s - squish;
+          const baseY = cy + 4 * s + squish * 0.5;
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(cx, targetH - 4 * s, 12 * s, 3.5 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#064e3b';
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY, rx + 1.5 * s, ry + 1.5 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#10b981';
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY + 1 * s, rx * 0.8, ry * 0.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.floor(cx - 4 * s), Math.floor(baseY - 4 * s), Math.max(1, Math.floor(1.5 * s)), Math.max(1, Math.floor(1.5 * s)));
+
+          const eyeW = Math.max(2, Math.floor(2 * s));
+          const eyeH = Math.max(3, Math.floor(3 * s));
+          ctx.fillStyle = '#064e3b';
+          ctx.fillRect(Math.floor(cx - 4.5 * s), Math.floor(baseY - 1 * s), eyeW, eyeH);
+          ctx.fillRect(Math.floor(cx + 2.5 * s), Math.floor(baseY - 1 * s), eyeW, eyeH);
+
+        } else if (presetType === 'coin') {
+          setAssetName(`Gold_Coin_HD_${targetW}x${targetH}`);
+          const phase = (i / count) * Math.PI;
+          const widthScale = Math.max(0.12, Math.abs(Math.cos(phase)));
+          const coinW = 10 * s * widthScale;
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+          ctx.beginPath();
+          ctx.ellipse(cx, targetH - 5 * s, 9 * s * widthScale, 2.5 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(Math.floor(cx - coinW - 1 * s), Math.floor(cy - 9 * s), Math.floor((coinW + 1 * s) * 2), Math.floor(18 * s));
+
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(Math.floor(cx - coinW), Math.floor(cy - 8.5 * s), Math.floor(coinW * 2), Math.floor(17 * s));
+
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(Math.floor(cx - coinW * 0.85), Math.floor(cy - 7.5 * s), Math.floor(coinW * 1.7), Math.floor(15 * s));
+
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(Math.floor(cx - coinW * 0.5), Math.floor(cy - 6.5 * s), Math.max(1, Math.floor(coinW * 0.4)), Math.floor(13 * s));
+
+        } else if (presetType === 'ghost') {
+          setAssetName(`Ethereal_Ghost_HD_${targetW}x${targetH}`);
+          const floatY = Math.sin((i / count) * Math.PI * 2) * (3 * s);
+          const gy = cy - 2 * s + floatY;
+
+          ctx.fillStyle = '#581c87';
+          ctx.beginPath();
+          ctx.arc(cx, gy, 11 * s, Math.PI, 0, false);
+          ctx.lineTo(cx + 11 * s, gy + 13 * s);
+          ctx.lineTo(cx - 11 * s, gy + 13 * s);
+          ctx.fill();
+
+          ctx.fillStyle = '#7e22ce';
+          ctx.beginPath();
+          ctx.arc(cx, gy, 9 * s, Math.PI, 0, false);
+          ctx.lineTo(cx + 9 * s, gy + 11 * s);
+          ctx.lineTo(cx - 9 * s, gy + 11 * s);
+          ctx.fill();
+
+          ctx.fillStyle = '#a855f7';
+          ctx.beginPath();
+          ctx.arc(cx, gy, 6.5 * s, Math.PI, 0, false);
+          ctx.lineTo(cx + 6.5 * s, gy + 8 * s);
+          ctx.lineTo(cx - 6.5 * s, gy + 8 * s);
+          ctx.fill();
+
+          ctx.fillStyle = '#06b6d4';
+          ctx.fillRect(Math.floor(cx - 4.5 * s), Math.floor(gy - 1.5 * s), Math.floor(2.5 * s), Math.floor(4 * s));
+          ctx.fillRect(Math.floor(cx + 2.5 * s), Math.floor(gy - 1.5 * s), Math.floor(2.5 * s), Math.floor(4 * s));
+        }
+
+        const singleFrame = createSingleLayerFrame(
+          `preset_frame_${i}`,
+          c,
+          presetType === 'ghost' ? 'limb_chain' : 'biped',
+          targetW,
+          targetH
+        );
+        newFrames.push(singleFrame);
+      }
+    }
+
+    setFrames(newFrames);
+    setActiveFrameIndex(0);
+    setNotification(`Generated ${presetType.toUpperCase()} preset with Layers & Rig!`);
+    setTimeout(() => setNotification(null), 2500);
+  };
+
+  // Initialize with editingSourceFrame if provided, otherwise High-Detail preset on mount (96x96 default)
   useEffect(() => {
-    generateProceduralPreset('knight', 96, 96);
-  }, []);
+    if (editingSourceFrame && editingSourceFrame.canvas) {
+      const w = editingSourceFrame.w || 96;
+      const h = editingSourceFrame.h || 96;
+      setResolutionW(w);
+      setResolutionH(h);
+      setAssetName(editingSourceFrame.name || 'Edited_Frame');
+
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(editingSourceFrame.canvas, 0, 0);
+
+      const layer = {
+        id: `layer_source_${Date.now()}`,
+        name: 'Frame (Base)',
+        visible: true,
+        locked: false,
+        opacity: 1,
+        canvas: c
+      };
+
+      const defaultBones = scaleBonesToResolution(RIG_PRESETS.biped.bones, 96, 96, w, h);
+      const newFrame = {
+        id: `frame_edit_${Date.now()}`,
+        layers: [layer],
+        activeLayerId: layer.id,
+        rig: {
+          preset: 'biped',
+          bones: defaultBones
+        },
+        compositeCanvas: c,
+        canvas: c
+      };
+
+      setFrames([newFrame]);
+      setActiveFrameIndex(0);
+      setNotification(`Đang chỉnh sửa Frame "${editingSourceFrame.name}" (${w}×${h}px)`);
+      setTimeout(() => setNotification(null), 2500);
+    } else {
+      generateProceduralPreset('knight', 96, 96);
+    }
+  }, [editingSourceFrame]);
 
   // Frame strip management
   const handleAddFrame = () => {
@@ -761,250 +1052,6 @@ export function CreatorModule({ onSendToAnimator }) {
     setTimeout(() => setNotification(null), 2000);
   };
 
-  // High-Density Procedural Sprite Generation Presets
-  // Knight is generated with dedicated layers matching the skeleton rig!
-  const generateProceduralPreset = (presetType, targetW = resolutionW, targetH = resolutionH) => {
-    const count = presetType === 'coin' ? 6 : 4;
-    const newFrames = [];
-    setResolutionW(targetW);
-    setResolutionH(targetH);
-
-    const s = targetW / 32; // Scale factor relative to 32px base
-
-    for (let i = 0; i < count; i++) {
-      const cx = targetW / 2;
-      const cy = targetH / 2;
-
-      if (presetType === 'knight' || presetType === 'hero') {
-        // High-Detail Armored Knight with pre-separated body layers!
-        setAssetName(`Pixel_Knight_HD_${targetW}x${targetH}`);
-        const bob = i % 2 === 0 ? 0 : -Math.floor(1.5 * s);
-        const legStep = (i % 4) * (2 * s) - 3 * s;
-
-        // Layer 1: Cape & Shadow
-        const cCape = document.createElement('canvas');
-        cCape.width = targetW;
-        cCape.height = targetH;
-        const ctxCape = cCape.getContext('2d');
-        ctxCape.imageSmoothingEnabled = false;
-
-        // Shadow
-        ctxCape.fillStyle = 'rgba(0, 0, 0, 0.35)';
-        ctxCape.beginPath();
-        ctxCape.ellipse(cx, targetH - 4 * s, 8 * s, 2.5 * s, 0, 0, Math.PI * 2);
-        ctxCape.fill();
-
-        // Flowing Red Cape
-        ctxCape.fillStyle = '#991b1b';
-        ctxCape.fillRect(Math.floor(cx - 7 * s), Math.floor(cy - 4 * s + bob), Math.floor(5 * s), Math.floor(12 * s));
-        ctxCape.fillStyle = '#ef4444';
-        ctxCape.fillRect(Math.floor(cx - 6 * s), Math.floor(cy - 2 * s + bob), Math.floor(3 * s), Math.floor(10 * s));
-
-        // Layer 2: Legs & Sabatons
-        const cLegs = document.createElement('canvas');
-        cLegs.width = targetW;
-        cLegs.height = targetH;
-        const ctxLegs = cLegs.getContext('2d');
-        ctxLegs.imageSmoothingEnabled = false;
-
-        ctxLegs.fillStyle = '#1e293b';
-        ctxLegs.fillRect(Math.floor(cx - 4 * s + legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(7 * s));
-        ctxLegs.fillRect(Math.floor(cx + 1 * s - legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(7 * s));
-        ctxLegs.fillStyle = '#f59e0b';
-        ctxLegs.fillRect(Math.floor(cx - 4 * s + legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(1.5 * s));
-        ctxLegs.fillRect(Math.floor(cx + 1 * s - legStep), Math.floor(cy + 6 * s + bob), Math.floor(3 * s), Math.floor(1.5 * s));
-
-        // Layer 3: Torso & Pauldrons
-        const cTorso = document.createElement('canvas');
-        cTorso.width = targetW;
-        cTorso.height = targetH;
-        const ctxTorso = cTorso.getContext('2d');
-        ctxTorso.imageSmoothingEnabled = false;
-
-        // Steel Breastplate Torso
-        ctxTorso.fillStyle = '#334155';
-        ctxTorso.fillRect(Math.floor(cx - 5 * s), Math.floor(cy - 4 * s + bob), Math.floor(10 * s), Math.floor(10 * s));
-        ctxTorso.fillStyle = '#64748b';
-        ctxTorso.fillRect(Math.floor(cx - 3 * s), Math.floor(cy - 3 * s + bob), Math.floor(6 * s), Math.floor(7 * s));
-        ctxTorso.fillStyle = '#cbd5e1';
-        ctxTorso.fillRect(Math.floor(cx - 1 * s), Math.floor(cy - 2 * s + bob), Math.floor(2 * s), Math.floor(5 * s));
-
-        // Golden Pauldrons
-        ctxTorso.fillStyle = '#f59e0b';
-        ctxTorso.fillRect(Math.floor(cx - 7 * s), Math.floor(cy - 4 * s + bob), Math.floor(3 * s), Math.floor(4 * s));
-        ctxTorso.fillRect(Math.floor(cx + 4 * s), Math.floor(cy - 4 * s + bob), Math.floor(3 * s), Math.floor(4 * s));
-
-        // Layer 4: Head & Great Helm
-        const cHead = document.createElement('canvas');
-        cHead.width = targetW;
-        cHead.height = targetH;
-        const ctxHead = cHead.getContext('2d');
-        ctxHead.imageSmoothingEnabled = false;
-
-        ctxHead.fillStyle = '#475569';
-        ctxHead.fillRect(Math.floor(cx - 4 * s), Math.floor(cy - 12 * s + bob), Math.floor(8 * s), Math.floor(8 * s));
-        ctxHead.fillStyle = '#94a3b8';
-        ctxHead.fillRect(Math.floor(cx - 2 * s), Math.floor(cy - 11 * s + bob), Math.floor(4 * s), Math.floor(6 * s));
-
-        // Golden Plume
-        ctxHead.fillStyle = '#eab308';
-        ctxHead.fillRect(Math.floor(cx - 1.5 * s), Math.floor(cy - 15 * s + bob), Math.floor(3 * s), Math.floor(3.5 * s));
-        ctxHead.fillStyle = '#fef08a';
-        ctxHead.fillRect(Math.floor(cx - 0.5 * s), Math.floor(cy - 15 * s + bob), Math.floor(1 * s), Math.floor(3 * s));
-
-        // Visor slit
-        ctxHead.fillStyle = '#0f172a';
-        ctxHead.fillRect(Math.floor(cx - 1.5 * s), Math.floor(cy - 8.5 * s + bob), Math.floor(5 * s), Math.floor(2 * s));
-        ctxHead.fillRect(Math.floor(cx + 0.5 * s), Math.floor(cy - 8.5 * s + bob), Math.floor(1.5 * s), Math.floor(4 * s));
-
-        // Layer 5: Weapon & Arms
-        const cArms = document.createElement('canvas');
-        cArms.width = targetW;
-        cArms.height = targetH;
-        const ctxArms = cArms.getContext('2d');
-        ctxArms.imageSmoothingEnabled = false;
-
-        // Gleaming Broadsword
-        ctxArms.fillStyle = '#cbd5e1';
-        ctxArms.fillRect(Math.floor(cx + 7 * s), Math.floor(cy - 8 * s + bob), Math.floor(2 * s), Math.floor(14 * s));
-        ctxArms.fillStyle = '#ffffff';
-        ctxArms.fillRect(Math.floor(cx + 7.5 * s), Math.floor(cy - 7 * s + bob), Math.floor(1 * s), Math.floor(10 * s));
-        ctxArms.fillStyle = '#f59e0b';
-        ctxArms.fillRect(Math.floor(cx + 5 * s), Math.floor(cy + 1 * s + bob), Math.floor(6 * s), Math.floor(2 * s));
-        ctxArms.fillRect(Math.floor(cx + 7 * s), Math.floor(cy + 5 * s + bob), Math.floor(2 * s), Math.floor(2 * s));
-
-        const knightLayers = [
-          { id: `layer_cape_${i}`, name: 'Cape & Shadow', visible: true, locked: false, opacity: 1, canvas: cCape },
-          { id: `layer_legs_${i}`, name: 'Legs', visible: true, locked: false, opacity: 1, canvas: cLegs },
-          { id: `layer_torso_${i}`, name: 'Torso', visible: true, locked: false, opacity: 1, canvas: cTorso },
-          { id: `layer_head_${i}`, name: 'Head', visible: true, locked: false, opacity: 1, canvas: cHead },
-          { id: `layer_arms_${i}`, name: 'Arms & Weapon', visible: true, locked: false, opacity: 1, canvas: cArms }
-        ];
-
-        const knightFrame = createFrameFromLayers(
-          `knight_f${i}`,
-          knightLayers,
-          'biped',
-          targetW,
-          targetH
-        );
-        newFrames.push(knightFrame);
-
-      } else {
-        // Slime, Coin, Ghost (Single Base Layer)
-        const c = document.createElement('canvas');
-        c.width = targetW;
-        c.height = targetH;
-        const ctx = c.getContext('2d');
-        ctx.imageSmoothingEnabled = false;
-
-        if (presetType === 'slime') {
-          setAssetName(`Pixel_Slime_${targetW}x${targetH}`);
-          const squish = Math.sin((i / count) * Math.PI * 2) * (3 * s);
-          const rx = 10 * s + squish;
-          const ry = 9 * s - squish;
-          const baseY = cy + 4 * s + squish * 0.5;
-
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-          ctx.beginPath();
-          ctx.ellipse(cx, targetH - 4 * s, 12 * s, 3.5 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#064e3b';
-          ctx.beginPath();
-          ctx.ellipse(cx, baseY, rx + 1.5 * s, ry + 1.5 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#10b981';
-          ctx.beginPath();
-          ctx.ellipse(cx, baseY, rx, ry, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#34d399';
-          ctx.beginPath();
-          ctx.ellipse(cx, baseY + 1 * s, rx * 0.8, ry * 0.7, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.floor(cx - 4 * s), Math.floor(baseY - 4 * s), Math.max(1, Math.floor(1.5 * s)), Math.max(1, Math.floor(1.5 * s)));
-
-          const eyeW = Math.max(2, Math.floor(2 * s));
-          const eyeH = Math.max(3, Math.floor(3 * s));
-          ctx.fillStyle = '#064e3b';
-          ctx.fillRect(Math.floor(cx - 4.5 * s), Math.floor(baseY - 1 * s), eyeW, eyeH);
-          ctx.fillRect(Math.floor(cx + 2.5 * s), Math.floor(baseY - 1 * s), eyeW, eyeH);
-
-        } else if (presetType === 'coin') {
-          setAssetName(`Gold_Coin_HD_${targetW}x${targetH}`);
-          const phase = (i / count) * Math.PI;
-          const widthScale = Math.max(0.12, Math.abs(Math.cos(phase)));
-          const coinW = 10 * s * widthScale;
-
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-          ctx.beginPath();
-          ctx.ellipse(cx, targetH - 5 * s, 9 * s * widthScale, 2.5 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#78350f';
-          ctx.fillRect(Math.floor(cx - coinW - 1 * s), Math.floor(cy - 9 * s), Math.floor((coinW + 1 * s) * 2), Math.floor(18 * s));
-
-          ctx.fillStyle = '#d97706';
-          ctx.fillRect(Math.floor(cx - coinW), Math.floor(cy - 8.5 * s), Math.floor(coinW * 2), Math.floor(17 * s));
-
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(Math.floor(cx - coinW * 0.85), Math.floor(cy - 7.5 * s), Math.floor(coinW * 1.7), Math.floor(15 * s));
-
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(Math.floor(cx - coinW * 0.5), Math.floor(cy - 6.5 * s), Math.max(1, Math.floor(coinW * 0.4)), Math.floor(13 * s));
-
-        } else if (presetType === 'ghost') {
-          setAssetName(`Ethereal_Ghost_HD_${targetW}x${targetH}`);
-          const floatY = Math.sin((i / count) * Math.PI * 2) * (3 * s);
-          const gy = cy - 2 * s + floatY;
-
-          ctx.fillStyle = '#581c87';
-          ctx.beginPath();
-          ctx.arc(cx, gy, 11 * s, Math.PI, 0, false);
-          ctx.lineTo(cx + 11 * s, gy + 13 * s);
-          ctx.lineTo(cx - 11 * s, gy + 13 * s);
-          ctx.fill();
-
-          ctx.fillStyle = '#7e22ce';
-          ctx.beginPath();
-          ctx.arc(cx, gy, 9 * s, Math.PI, 0, false);
-          ctx.lineTo(cx + 9 * s, gy + 11 * s);
-          ctx.lineTo(cx - 9 * s, gy + 11 * s);
-          ctx.fill();
-
-          ctx.fillStyle = '#a855f7';
-          ctx.beginPath();
-          ctx.arc(cx, gy, 6.5 * s, Math.PI, 0, false);
-          ctx.lineTo(cx + 6.5 * s, gy + 8 * s);
-          ctx.lineTo(cx - 6.5 * s, gy + 8 * s);
-          ctx.fill();
-
-          ctx.fillStyle = '#06b6d4';
-          ctx.fillRect(Math.floor(cx - 4.5 * s), Math.floor(gy - 1.5 * s), Math.floor(2.5 * s), Math.floor(4 * s));
-          ctx.fillRect(Math.floor(cx + 2.5 * s), Math.floor(gy - 1.5 * s), Math.floor(2.5 * s), Math.floor(4 * s));
-        }
-
-        const singleFrame = createSingleLayerFrame(
-          `preset_frame_${i}`,
-          c,
-          presetType === 'ghost' ? 'limb_chain' : 'biped',
-          targetW,
-          targetH
-        );
-        newFrames.push(singleFrame);
-      }
-    }
-
-    setFrames(newFrames);
-    setActiveFrameIndex(0);
-    setNotification(`Generated ${presetType.toUpperCase()} preset with Layers & Rig!`);
-    setTimeout(() => setNotification(null), 2500);
-  };
-
   // Upload sprite sheet or image
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -1392,15 +1439,43 @@ export function CreatorModule({ onSendToAnimator }) {
             <span>Export PNG</span>
           </button>
 
-          {/* Send to Animator Button */}
-          <button
-            onClick={handleSendToAnimator}
-            className="btn btn-primary btn-sm flex items-center gap-1.5 font-bold shadow-md shadow-blue-500/25 whitespace-nowrap"
-            title="Send this sprite strip directly into the Animator module to slice and animate"
-          >
-            <span>Send to Animator</span>
-            <ArrowRight size={13} />
-          </button>
+          {editingSourceFrame ? (
+            <div className="flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/40 px-2 py-0.5 rounded-lg flex-shrink-0">
+              <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1">
+                <span>✏️ Sửa Frame:</span>
+                <span className="font-mono text-white underline">{editingSourceFrame.name}</span>
+              </span>
+              <button
+                onClick={() => {
+                  if (currentFrame?.compositeCanvas) {
+                    onCommitFrameToSheet?.(currentFrame.compositeCanvas, editingSourceFrame);
+                  }
+                }}
+                className="btn btn-sm h-6 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 shadow-md shadow-emerald-500/20"
+                title="Lưu các pixel đã sửa vào đúng vị trí trên Sheet ban đầu"
+              >
+                <CheckCircle2 size={12} />
+                <span>Lưu vào Sheet</span>
+              </button>
+              <button
+                onClick={onCancelEditFrame}
+                className="btn btn-secondary btn-sm h-6 px-2 text-slate-300 hover:text-white"
+                title="Hủy bỏ và quay lại Animator mà không lưu"
+              >
+                <span>Hủy</span>
+              </button>
+            </div>
+          ) : (
+            /* Send to Animator Button */
+            <button
+              onClick={handleSendToAnimator}
+              className="btn btn-primary btn-sm flex items-center gap-1.5 font-bold shadow-md shadow-blue-500/25 whitespace-nowrap"
+              title="Send this sprite strip directly into the Animator module to slice and animate"
+            >
+              <span>Send to Animator</span>
+              <ArrowRight size={13} />
+            </button>
+          )}
         </div>
       </div>
 

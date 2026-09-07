@@ -13,7 +13,8 @@ import {
   List,
   Sliders,
   CheckSquare,
-  Square
+  Square,
+  Edit3
 } from 'lucide-react';
 
 export function FrameProperties({
@@ -32,7 +33,8 @@ export function FrameProperties({
   onMoveFrameOrder,
   imageDimensions,
   sheetMap,
-  activeSheetId
+  activeSheetId,
+  onEditInCreator
 }) {
   const [activeTab, setActiveTab] = useState('inspector'); // 'inspector' | 'list'
 
@@ -443,6 +445,15 @@ export function FrameProperties({
 
             {/* Actions & Reordering */}
             <div className="pt-2 border-t border-white/10 space-y-1.5">
+              <button
+                onClick={() => onEditInCreator?.(selectedFrame)}
+                className="btn btn-secondary w-full h-7 text-xs justify-center border-amber-500/30 text-amber-300 hover:text-white hover:border-amber-500/60 hover:bg-amber-500/15 transition-all shadow-sm"
+                title="Open and edit this frame directly in Creator Module"
+              >
+                <Edit3 size={12} className="text-amber-400" />
+                <span>Edit Frame in Creator</span>
+              </button>
+
               <button
                 onClick={() => onDuplicateFrame(selectedFrame.id)}
                 className="btn btn-primary w-full h-7 text-xs justify-center shadow-md shadow-blue-500/20"

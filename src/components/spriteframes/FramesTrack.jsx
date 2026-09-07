@@ -26,7 +26,8 @@ export function FramesTrack({
   onAddSelectedFrame,
   onAddSheetFrames,
   onRemoveFrameFromAnimation,
-  onReorderAnimationFrames
+  onReorderAnimationFrames,
+  onEditInCreator
 }) {
   const scrollRef = useRef(null);
 
@@ -160,6 +161,7 @@ export function FramesTrack({
                   onRemoveFrameFromAnimation?.(activeAnimation.id, idx);
                 }
               }}
+              onEditInCreator={onEditInCreator}
             />
           );
         })}

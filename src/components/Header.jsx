@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Layers, Upload, Download, Trash2, Sparkles, ChevronDown, Flame, Shield, HelpCircle, FolderInput } from 'lucide-react';
+import { Layers, Upload, Download, Trash2, Sparkles, ChevronDown, FolderInput, Save, FolderOpen } from 'lucide-react';
 import { createSampleSpriteSheet, createFoxSpritePreset } from '../utils/sampleSprites';
 
 export function Header({
@@ -13,7 +13,10 @@ export function Header({
   onOpenImportAtlasModal,
   frameCount,
   activeModule = 'animator',
-  onSelectModule
+  onSelectModule,
+  onSaveProject,
+  onOpenProject,
+  autoSaveStatus = 'saved'
 }) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -257,6 +260,42 @@ export function Header({
             }}
           />
         </label>
+
+        {/* Open .grid Project */}
+        <label
+          className="btn btn-secondary text-xs cursor-pointer border-purple-500/30 text-purple-300 hover:border-purple-500/60 hover:text-purple-200"
+          title="Open .grid or .grid.json project file"
+        >
+          <FolderOpen size={14} className="text-purple-400" />
+          <span>Open .grid</span>
+          <input
+            type="file"
+            accept=".grid,.json,.grid.json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              if (e.target.files?.[0]) {
+                onOpenProject?.(e.target.files[0]);
+                e.target.value = '';
+              }
+            }}
+          />
+        </label>
+
+        {/* Save .grid Project */}
+        <button
+          onClick={onSaveProject}
+          className="btn btn-secondary text-xs flex items-center gap-1.5 border-purple-500/30 text-purple-300 hover:border-purple-500/60 hover:text-purple-200"
+          title="Save entire 3-module studio workspace as a unified .grid.json file"
+        >
+          <Save size={14} className="text-purple-400" />
+          <span>Save .grid</span>
+          {autoSaveStatus === 'saved' && (
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" title="Auto-saved to browser storage" />
+          )}
+          {autoSaveStatus === 'saving' && (
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping ml-0.5" title="Saving auto-save snapshot..." />
+          )}
+        </button>
 
         {/* Import Atlas Button */}
         <button

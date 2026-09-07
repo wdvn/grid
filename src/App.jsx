@@ -11,6 +11,15 @@ import { createSampleSpriteSheet, createFoxSpritePreset, createFullFoxCharacterS
 import { autoDetectSprites } from './utils/autoDetectSprites';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { generateDefaultAnimations, createNewAnimation, groupFramesByRows } from './utils/animationClips';
+import {
+  serializeGridProject,
+  downloadGridProjectFile,
+  parseGridProjectFile,
+  saveAutoSave,
+  loadAutoSave,
+  clearAutoSave,
+  hydrateProjectElements
+} from './utils/projectFile';
 
 export default function App() {
   // 3-Module Architecture: 'creator' | 'animator' | 'scene'
@@ -19,6 +28,13 @@ export default function App() {
   // Multi-Sheet Workspace State: Array of { id, name, imageSrc, imageDimensions, imageElement }
   const [sheets, setSheets] = useState([]);
   const [activeSheetId, setActiveSheetId] = useState(null);
+
+  // Auto-Save & .grid Project State
+  const [autoSaveStatus, setAutoSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'idle'
+  const [autoSavePrompt, setAutoSavePrompt] = useState(null); // Previous session prompt if found
+
+  // Round-Trip Editing: Source frame being edited in Creator
+  const [editingSourceFrame, setEditingSourceFrame] = useState(null); // { id, name, sheetId, sheetName, x, y, w, h, canvas }
 
   // Active Sheet & Sheet Lookup Map
   const activeSheet = useMemo(() => {
@@ -53,11 +69,6 @@ export default function App() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isImportAtlasModalOpen, setIsImportAtlasModalOpen] = useState(false);
 
-  // Load Full 4-Sheet Character Suite (Run, Idle, Hurt, Walk) on first render
-  useEffect(() => {
-    handleLoadCharacterSuite();
-  }, []);
-
   // Multi-Sheet Character Suite Loader: Loads Run, Idle, Hurt, Walk into one unified workspace
   const handleLoadCharacterSuite = useCallback(() => {
     const suite = createFullFoxCharacterSuite();
@@ -87,6 +98,175 @@ export default function App() {
       setAnimations(suite.animations);
       setSelectedAnimationId(suite.animations[0]?.id || null);
     });
+  }, []);
+
+  // Load Full 4-Sheet Character Suite (Run, Idle, Hurt, Walk) on first render
+  useEffect(() => {
+    handleLoadCharacterSuite();
+  }, [handleLoadCharacterSuite]);
+
+  // Check auto-save on initial mount
+  useEffect(() => {
+    loadAutoSave().then((savedData) => {
+      if (savedData && savedData.savedAt && (savedData.sheets?.length > 0 || savedData.frames?.length > 0)) {
+        setAutoSavePrompt(savedData);
+      }
+    });
+  }, []);
+
+  // Debounced auto-save effect whenever sheets/frames/animations update
+  useEffect(() => {
+    if (sheets.length === 0 && frames.length === 0) return;
+    setAutoSaveStatus('saving');
+    const timer = setTimeout(async () => {
+      const projectData = serializeGridProject({
+        projectName: 'AutoSave_Workspace',
+        sheets,
+        frames,
+        animations
+      });
+      await saveAutoSave(projectData);
+      setAutoSaveStatus('saved');
+    }, 2500);
+
+    return () => clearTimeout(timer);
+  }, [sheets, frames, animations]);
+
+  const handleRestoreAutoSave = useCallback(async () => {
+    if (!autoSavePrompt) return;
+    try {
+      const project = await hydrateProjectElements(autoSavePrompt);
+      if (project.sheets && project.sheets.length > 0) {
+        setSheets(project.sheets);
+        setActiveSheetId(project.sheets[0]?.id || null);
+      }
+      if (project.frames) {
+        setFrames(project.frames);
+        setSelectedFrameId(project.frames[0]?.id || null);
+      }
+      if (project.animations && project.animations.length > 0) {
+        setAnimations(project.animations);
+        setSelectedAnimationId(project.animations[0]?.id || null);
+      }
+      setAutoSavePrompt(null);
+    } catch (err) {
+      console.error('Failed to restore autosave', err);
+    }
+  }, [autoSavePrompt]);
+
+  const handleDismissAutoSave = useCallback(() => {
+    setAutoSavePrompt(null);
+  }, []);
+
+  // Save .grid Project File (All 3 Modules)
+  const handleSaveGridProject = useCallback(() => {
+    const projectData = serializeGridProject({
+      projectName: 'G.R.I.D._Workspace',
+      sheets,
+      frames,
+      animations
+    });
+    downloadGridProjectFile(projectData, 'G.R.I.D._Workspace.grid.json');
+  }, [sheets, frames, animations]);
+
+  // Open .grid Project File
+  const handleOpenGridProject = useCallback(async (file) => {
+    try {
+      const project = await parseGridProjectFile(file);
+      if (project.sheets && project.sheets.length > 0) {
+        setSheets(project.sheets);
+        setActiveSheetId(project.sheets[0]?.id || null);
+      }
+      if (project.frames) {
+        setFrames(project.frames);
+        setSelectedFrameId(project.frames[0]?.id || null);
+      }
+      if (project.animations && project.animations.length > 0) {
+        setAnimations(project.animations);
+        setSelectedAnimationId(project.animations[0]?.id || null);
+      }
+      setEditingSourceFrame(null);
+      setActiveModule('animator');
+    } catch (err) {
+      console.error('Failed to open project file:', err);
+      alert(err.message || 'Lỗi khi mở file dự án!');
+    }
+  }, []);
+
+  // Round-Trip Editing: Start editing frame from Animator in Creator
+  const handleStartEditFrameInCreator = useCallback((frame) => {
+    if (!frame) return;
+    const targetSheet = sheetMap.get(frame.sheetId) || activeSheet;
+    if (!targetSheet || !targetSheet.imageElement) return;
+
+    // Cut the frame rect onto a canvas
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = Math.max(1, frame.w);
+    frameCanvas.height = Math.max(1, frame.h);
+    const ctx = frameCanvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      targetSheet.imageElement,
+      frame.x, frame.y, frame.w, frame.h,
+      0, 0, frame.w, frame.h
+    );
+
+    setEditingSourceFrame({
+      id: frame.id,
+      name: frame.name || `frame_${frame.id}`,
+      sheetId: frame.sheetId || targetSheet.id,
+      sheetName: targetSheet.name,
+      x: frame.x,
+      y: frame.y,
+      w: frame.w,
+      h: frame.h,
+      canvas: frameCanvas
+    });
+
+    setActiveModule('creator');
+  }, [sheetMap, activeSheet]);
+
+  // Round-Trip Editing: Commit edited frame canvas back to target sheet
+  const handleCommitFrameToSheet = useCallback((updatedCanvas, sourceFrame) => {
+    if (!updatedCanvas || !sourceFrame) return;
+
+    setSheets((prevSheets) => {
+      return prevSheets.map((s) => {
+        if (s.id !== sourceFrame.sheetId) return s;
+
+        const sheetCanvas = document.createElement('canvas');
+        sheetCanvas.width = s.imageDimensions.width;
+        sheetCanvas.height = s.imageDimensions.height;
+        const ctx = sheetCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        if (s.imageElement) {
+          ctx.drawImage(s.imageElement, 0, 0);
+        }
+
+        ctx.clearRect(sourceFrame.x, sourceFrame.y, sourceFrame.w, sourceFrame.h);
+        ctx.drawImage(updatedCanvas, sourceFrame.x, sourceFrame.y, sourceFrame.w, sourceFrame.h);
+
+        const newSrc = sheetCanvas.toDataURL('image/png');
+        const newImg = new Image();
+        newImg.crossOrigin = 'anonymous';
+        newImg.src = newSrc;
+
+        return {
+          ...s,
+          imageSrc: newSrc,
+          imageElement: newImg
+        };
+      });
+    });
+
+    setEditingSourceFrame(null);
+    setActiveModule('animator');
+  }, []);
+
+  const handleCancelEditFrame = useCallback(() => {
+    setEditingSourceFrame(null);
+    setActiveModule('animator');
   }, []);
 
   // Helper to load single image & replace sheets (e.g. from Samples dropdown)
@@ -562,6 +742,8 @@ export default function App() {
     setSelectedFrameId(null);
     setAnimations([]);
     setSelectedAnimationId(null);
+    setEditingSourceFrame(null);
+    clearAutoSave();
   }, []);
 
   // Godot SpriteFrames Animation Handlers
@@ -799,6 +981,32 @@ export default function App() {
 
   return (
     <div className="app-container">
+      {/* Auto-Save Session Recovery Banner */}
+      {autoSavePrompt && (
+        <div className="bg-gradient-to-r from-blue-900/95 via-indigo-900/95 to-slate-900/95 border-b border-blue-500/40 px-4 py-2 text-xs flex items-center justify-between text-blue-100 z-50 shadow-lg">
+          <div className="flex items-center gap-2">
+            <span className="text-base">💾</span>
+            <span>
+              Phát hiện phiên làm việc chưa lưu trước đó (<strong>{new Date(autoSavePrompt.savedAt).toLocaleTimeString()}</strong>). Bạn có muốn khôi phục lại không?
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRestoreAutoSave}
+              className="px-3 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-bold transition-all shadow-sm shadow-blue-500/30"
+            >
+              Khôi phục (Restore)
+            </button>
+            <button
+              onClick={handleDismissAutoSave}
+              className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-slate-300 transition-colors"
+            >
+              Bỏ qua (Dismiss)
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Header Navbar with 3-Module Switcher */}
       <Header
         imageSrc={imageSrc}
@@ -812,11 +1020,19 @@ export default function App() {
         frameCount={frames.length}
         activeModule={activeModule}
         onSelectModule={setActiveModule}
+        onSaveProject={handleSaveGridProject}
+        onOpenProject={handleOpenGridProject}
+        autoSaveStatus={autoSaveStatus}
       />
 
       {/* Module 1: Creator (Pixel Canvas, Palette, Filters, Procedural Generator) */}
       {activeModule === 'creator' && (
-        <CreatorModule onSendToAnimator={handleImportFromCreator} />
+        <CreatorModule
+          onSendToAnimator={handleImportFromCreator}
+          editingSourceFrame={editingSourceFrame}
+          onCommitFrameToSheet={handleCommitFrameToSheet}
+          onCancelEditFrame={handleCancelEditFrame}
+        />
       )}
 
       {/* Module 2: Animator (3-Column Slicing Studio & Godot SpriteFrames Dock) */}
@@ -867,6 +1083,7 @@ export default function App() {
           onTogglePlay={handleTogglePlay}
           playbackFrameIndex={playbackFrameIndex}
           onFrameIndexChange={setPlaybackFrameIndex}
+          onEditInCreator={handleStartEditFrameInCreator}
         />
       )}
 
@@ -896,6 +1113,9 @@ export default function App() {
         imageDimensions={imageDimensions}
         imageSrc={imageSrc}
         frames={frames}
+        sheets={sheets}
+        animations={animations}
+        onSaveGridProject={handleSaveGridProject}
       />
 
       <ImportAtlasModal
