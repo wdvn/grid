@@ -144,6 +144,34 @@ export function serializeGridProject({
     pivotY: f.pivotY ?? 0.5
   }));
 
+  // Clean and serialize Creator Module state
+  let cleanCreator = null;
+  if (creatorData) {
+    cleanCreator = {
+      resolutionW: creatorData.resolutionW || 96,
+      resolutionH: creatorData.resolutionH || 96,
+      assetName: creatorData.assetName || 'Sprite_Asset',
+      activePaletteId: creatorData.activePaletteId || 'pico8',
+      activeFrameIndex: creatorData.activeFrameIndex || 0,
+      frames: (creatorData.frames || []).map((f) => ({
+        id: f.id,
+        activeLayerId: f.activeLayerId,
+        rig: f.rig || null,
+        layers: (f.layers || []).map((l) => ({
+          id: l.id,
+          name: l.name,
+          visible: l.visible !== false,
+          locked: Boolean(l.locked),
+          opacity: l.opacity ?? 1,
+          blendMode: l.blendMode || 'normal',
+          isClippingMask: Boolean(l.isClippingMask),
+          alphaLocked: Boolean(l.alphaLocked),
+          imageSrc: l.canvas ? l.canvas.toDataURL('image/png') : (l.imageSrc || null)
+        }))
+      }))
+    };
+  }
+
   return {
     app: 'G.R.I.D. (Graphics Rendering for Independent Developers)',
     format: 'GRID_STUDIO_PROJECT',
@@ -154,7 +182,7 @@ export function serializeGridProject({
     frames: cleanFrames,
     animations: animations || [],
     graphConfig: graphConfig || null,
-    creator: creatorData || null,
+    creator: cleanCreator,
     scene: sceneData || null
   };
 }
@@ -225,7 +253,7 @@ export async function parseGridProjectFile(fileOrString) {
 }
 
 /**
- * Hydrates sheet dataUrls into HTMLImageElement instances so they can be rendered immediately.
+ * Hydrates sheet dataUrls into HTMLImageElement instances and Creator layers into Canvas instances.
  */
 export async function hydrateProjectElements(project) {
   const loadedSheets = await Promise.all(
@@ -256,8 +284,73 @@ export async function hydrateProjectElements(project) {
     })
   );
 
+  // Hydrate Creator Module frames & layer canvases
+  let hydratedCreator = null;
+  if (project.creator && project.creator.frames) {
+    const creator = project.creator;
+    const resW = creator.resolutionW || 96;
+    const resH = creator.resolutionH || 96;
+
+    const hydratedFrames = await Promise.all(
+      (creator.frames || []).map(async (frame) => {
+        const layers = await Promise.all(
+          (frame.layers || []).map(async (layer) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = resW;
+            canvas.height = resH;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+
+            if (layer.imageSrc) {
+              await new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                  ctx.drawImage(img, 0, 0);
+                  resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = layer.imageSrc;
+              });
+            }
+            return {
+              ...layer,
+              canvas
+            };
+          })
+        );
+
+        // Build composite canvas
+        const composite = document.createElement('canvas');
+        composite.width = resW;
+        composite.height = resH;
+        const compCtx = composite.getContext('2d');
+        compCtx.imageSmoothingEnabled = false;
+        layers.forEach((l) => {
+          if (l.visible !== false && l.canvas) {
+            compCtx.globalAlpha = l.opacity ?? 1;
+            compCtx.drawImage(l.canvas, 0, 0);
+          }
+        });
+
+        return {
+          ...frame,
+          layers,
+          compositeCanvas: composite,
+          canvas: composite
+        };
+      })
+    );
+
+    hydratedCreator = {
+      ...creator,
+      frames: hydratedFrames
+    };
+  }
+
   return {
     ...project,
-    sheets: loadedSheets
+    sheets: loadedSheets,
+    creator: hydratedCreator
   };
 }

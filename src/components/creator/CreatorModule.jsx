@@ -36,7 +36,11 @@ export function CreatorModule({
   onSendToAnimator,
   editingSourceFrame = null,
   onCommitFrameToSheet = null,
-  onCancelEditFrame = null
+  onCancelEditFrame = null,
+  onCreatorChange = null,
+  initialCreatorData = null,
+  externalImportFile = null,
+  onClearExternalImportFile = null
 }) {
   // Canvas Dimensions: Default 96x96 for smaller pixels and high-density detail!
   const [resolutionW, setResolutionW] = useState(editingSourceFrame?.w || 96);
@@ -115,13 +119,25 @@ export function CreatorModule({
 
   // Helper to create a single-layer frame
   const createSingleLayerFrame = useCallback((id, canvas, rigPresetKey = 'biped', w = resolutionW, h = resolutionH) => {
+    let layerCanvas = canvas;
+    if (canvas && (canvas.width !== w || canvas.height !== h)) {
+      layerCanvas = document.createElement('canvas');
+      layerCanvas.width = w;
+      layerCanvas.height = h;
+      const ctx = layerCanvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const destX = Math.floor((w - canvas.width) / 2);
+      const destY = Math.floor((h - canvas.height) / 2);
+      ctx.drawImage(canvas, destX, destY);
+    }
+
     const layer = {
       id: `layer_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
       name: 'Layer 1 (Base)',
       visible: true,
       locked: false,
       opacity: 1,
-      canvas
+      canvas: layerCanvas
     };
     return createFrameFromLayers(id, [layer], rigPresetKey, w, h);
   }, [createFrameFromLayers, resolutionW, resolutionH]);
@@ -420,7 +436,7 @@ export function CreatorModule({
     setTimeout(() => setNotification(null), 2500);
   };
 
-  // Initialize with editingSourceFrame if provided, otherwise High-Detail preset on mount (96x96 default)
+  // Initialize with editingSourceFrame if provided, or initialCreatorData if provided, otherwise High-Detail preset on mount (96x96 default)
   useEffect(() => {
     if (editingSourceFrame && editingSourceFrame.canvas) {
       const w = editingSourceFrame.w || 96;
@@ -462,10 +478,61 @@ export function CreatorModule({
       setActiveFrameIndex(0);
       setNotification(`Đang chỉnh sửa Frame "${editingSourceFrame.name}" (${w}×${h}px)`);
       setTimeout(() => setNotification(null), 2500);
-    } else {
+    } else if (initialCreatorData && initialCreatorData.frames && initialCreatorData.frames.length > 0) {
+      setResolutionW(initialCreatorData.resolutionW || 96);
+      setResolutionH(initialCreatorData.resolutionH || 96);
+      if (initialCreatorData.assetName) setAssetName(initialCreatorData.assetName);
+      if (initialCreatorData.activePaletteId) setActivePaletteId(initialCreatorData.activePaletteId);
+      setFrames(initialCreatorData.frames);
+      setActiveFrameIndex(initialCreatorData.activeFrameIndex || 0);
+      setNotification(`Đã nạp dự án Creator "${initialCreatorData.assetName || 'Project'}"!`);
+      setTimeout(() => setNotification(null), 2500);
+    } else if (frames.length === 0) {
       generateProceduralPreset('knight', 96, 96);
     }
-  }, [editingSourceFrame]);
+  }, [editingSourceFrame, initialCreatorData]);
+
+  // Handle external import file passed from App (Header or Drag & Drop)
+  useEffect(() => {
+    if (!externalImportFile) return;
+
+    if (externalImportFile instanceof File || externalImportFile instanceof Blob) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const detected = detectBestSheetGrid(img);
+          setImportModalData({
+            file: externalImportFile,
+            img,
+            fileName: externalImportFile.name?.replace(/\.[^/.]+$/, '') || 'imported_sheet',
+            naturalW: img.naturalWidth,
+            naturalH: img.naturalHeight,
+            detected
+          });
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(externalImportFile);
+    } else if (externalImportFile.img) {
+      setImportModalData(externalImportFile);
+    }
+
+    onClearExternalImportFile?.();
+  }, [externalImportFile, onClearExternalImportFile]);
+
+  // Notify parent App of Creator state snapshot for unified project save and autosave
+  useEffect(() => {
+    if (!onCreatorChange || frames.length === 0) return;
+    onCreatorChange({
+      resolutionW,
+      resolutionH,
+      assetName,
+      activePaletteId,
+      activeFrameIndex,
+      frames
+    });
+  }, [frames, resolutionW, resolutionH, assetName, activePaletteId, activeFrameIndex, onCreatorChange]);
 
   // Frame strip management
   const handleAddFrame = () => {

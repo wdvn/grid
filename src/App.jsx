@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Upload } from 'lucide-react';
 import { Header } from './components/Header';
 import { CreatorModule } from './components/creator/CreatorModule';
 import { AnimatorModule } from './components/animator/AnimatorModule';
@@ -9,6 +10,7 @@ import { ImportAtlasModal } from './components/ImportAtlasModal';
 
 import { createSampleSpriteSheet, createFoxSpritePreset, createFullFoxCharacterSuite } from './utils/sampleSprites';
 import { autoDetectSprites } from './utils/autoDetectSprites';
+import { detectBestSheetGrid } from './utils/sheetSlicer';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { generateDefaultAnimations, createNewAnimation, groupFramesByRows } from './utils/animationClips';
 import {
@@ -28,6 +30,14 @@ export default function App() {
   // Multi-Sheet Workspace State: Array of { id, name, imageSrc, imageDimensions, imageElement }
   const [sheets, setSheets] = useState([]);
   const [activeSheetId, setActiveSheetId] = useState(null);
+
+  // Creator Module Unified State Snapshot
+  const [creatorSnapshot, setCreatorSnapshot] = useState(null);
+  const [loadedCreatorData, setLoadedCreatorData] = useState(null);
+  const [creatorImportFile, setCreatorImportFile] = useState(null);
+
+  // Global Drag & Drop state
+  const [isDragOverWindow, setIsDragOverWindow] = useState(false);
 
   // Auto-Save & .grid Project State
   const [autoSaveStatus, setAutoSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'idle'
@@ -114,23 +124,28 @@ export default function App() {
     });
   }, []);
 
-  // Debounced auto-save effect whenever sheets/frames/animations update
+  // Debounced auto-save effect whenever sheets/frames/animations or creator update
   useEffect(() => {
-    if (sheets.length === 0 && frames.length === 0) return;
+    if (sheets.length === 0 && frames.length === 0 && (!creatorSnapshot || creatorSnapshot.frames?.length === 0)) return;
     setAutoSaveStatus('saving');
     const timer = setTimeout(async () => {
       const projectData = serializeGridProject({
         projectName: 'AutoSave_Workspace',
         sheets,
         frames,
-        animations
+        animations,
+        creatorData: creatorSnapshot
       });
       await saveAutoSave(projectData);
       setAutoSaveStatus('saved');
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [sheets, frames, animations]);
+  }, [sheets, frames, animations, creatorSnapshot]);
+
+  const handleCreatorChange = useCallback((snapshot) => {
+    setCreatorSnapshot(snapshot);
+  }, []);
 
   const handleRestoreAutoSave = useCallback(async () => {
     if (!autoSavePrompt) return;
@@ -148,6 +163,9 @@ export default function App() {
         setAnimations(project.animations);
         setSelectedAnimationId(project.animations[0]?.id || null);
       }
+      if (project.creator) {
+        setLoadedCreatorData(project.creator);
+      }
       setAutoSavePrompt(null);
     } catch (err) {
       console.error('Failed to restore autosave', err);
@@ -164,10 +182,11 @@ export default function App() {
       projectName: 'G.R.I.D._Workspace',
       sheets,
       frames,
-      animations
+      animations,
+      creatorData: creatorSnapshot
     });
     downloadGridProjectFile(projectData, 'G.R.I.D._Workspace.grid.json');
-  }, [sheets, frames, animations]);
+  }, [sheets, frames, animations, creatorSnapshot]);
 
   // Open .grid Project File
   const handleOpenGridProject = useCallback(async (file) => {
@@ -185,8 +204,15 @@ export default function App() {
         setAnimations(project.animations);
         setSelectedAnimationId(project.animations[0]?.id || null);
       }
+      if (project.creator) {
+        setLoadedCreatorData(project.creator);
+      }
       setEditingSourceFrame(null);
-      setActiveModule('animator');
+      if ((!project.sheets || project.sheets.length === 0) && project.creator) {
+        setActiveModule('creator');
+      } else {
+        setActiveModule('animator');
+      }
     } catch (err) {
       console.error('Failed to open project file:', err);
       alert(err.message || 'Lỗi khi mở file dự án!');
@@ -481,14 +507,39 @@ export default function App() {
     }
   };
 
-  // File Upload handler (from Header or Canvas)
-  const handleFileUpload = (file) => {
+  // File Upload handler (from Header, Canvas, or Drag & Drop)
+  const handleFileUpload = useCallback(async (file) => {
+    if (!file) return;
+
+    // 1. Check if .grid or .grid.json project file
+    if (file.name.endsWith('.grid') || file.name.endsWith('.grid.json')) {
+      handleOpenGridProject(file);
+      return;
+    }
+
+    // 2. Check if JSON (detect if .grid project vs atlas)
     if (file.name.endsWith('.json') || file.type.includes('json')) {
+      try {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        if (json.format === 'GRID_STUDIO_PROJECT' || json.sheets) {
+          handleOpenGridProject(file);
+          return;
+        }
+      } catch (e) {
+        console.warn('Could not pre-parse JSON as project file:', e);
+      }
       setIsImportAtlasModalOpen(true);
       return;
     }
-    handleAddSheetFile(file);
-  };
+
+    // 3. Image file: Route to current active module
+    if (activeModule === 'creator') {
+      setCreatorImportFile(file);
+    } else {
+      handleAddSheetFile(file);
+    }
+  }, [activeModule, handleOpenGridProject, handleAddSheetFile]);
 
   // Import Atlas JSON & Frames handler
   const handleImportAtlas = ({ frames: newFrames, animations: newAnims, imageFile, imageName, importMode }) => {
@@ -979,8 +1030,74 @@ export default function App() {
     onPasteImage: (pastedSrc) => loadSpriteImage(pastedSrc)
   });
 
+  // Module-aware sample sprite loader
+  const handleLoadSampleFromHeader = useCallback((sample) => {
+    if (activeModule === 'creator') {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const detected = detectBestSheetGrid(img);
+        setCreatorImportFile({
+          file: null,
+          img,
+          fileName: sample.name || 'Sample_Sprite',
+          naturalW: img.naturalWidth,
+          naturalH: img.naturalHeight,
+          detected
+        });
+      };
+      img.src = sample.dataUrl;
+    } else {
+      loadSpriteImage(sample.dataUrl, sample.initialFrames, sample.name);
+    }
+  }, [activeModule, loadSpriteImage]);
+
+  // Window drag & drop listeners for files
+  const handleDragOver = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOverWindow(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.relatedTarget === null || e.clientX === 0 || e.clientY === 0) {
+      setIsDragOverWindow(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOverWindow(false);
+
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      handleFileUpload(file);
+    }
+  }, [handleFileUpload]);
+
   return (
-    <div className="app-container">
+    <div
+      className="app-container relative"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Global Drag & Drop Overlay */}
+      {isDragOverWindow && (
+        <div className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center border-2 border-dashed border-blue-500/60 p-8 text-center animate-in fade-in duration-150 pointer-events-none select-none">
+          <div className="w-16 h-16 rounded-2xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 mb-3 shadow-xl shadow-blue-500/20 animate-bounce">
+            <Upload size={32} />
+          </div>
+          <h3 className="text-lg font-bold text-white mb-1">Thả File Vào Đây Để Import</h3>
+          <p className="text-xs text-slate-300 max-w-sm">
+            Tự động nhận diện Sprite Sheet (PNG, JPG), Dự án G.R.I.D. (.grid, .grid.json), hoặc Atlas (JSON).
+          </p>
+        </div>
+      )}
+
       {/* Auto-Save Session Recovery Banner */}
       {autoSavePrompt && (
         <div className="bg-gradient-to-r from-blue-900/95 via-indigo-900/95 to-slate-900/95 border-b border-blue-500/40 px-4 py-2 text-xs flex items-center justify-between text-blue-100 z-50 shadow-lg">
@@ -1012,12 +1129,12 @@ export default function App() {
         imageSrc={imageSrc}
         sheets={sheets}
         onFileUpload={handleFileUpload}
-        onLoadSample={(sample) => loadSpriteImage(sample.dataUrl, sample.initialFrames, sample.name)}
+        onLoadSample={handleLoadSampleFromHeader}
         onLoadCharacterSuite={handleLoadCharacterSuite}
         onClear={handleClearAll}
         onOpenExportModal={() => setIsExportModalOpen(true)}
         onOpenImportAtlasModal={() => setIsImportAtlasModalOpen(true)}
-        frameCount={frames.length}
+        frameCount={activeModule === 'creator' ? (creatorSnapshot?.frames?.length || 0) : frames.length}
         activeModule={activeModule}
         onSelectModule={setActiveModule}
         onSaveProject={handleSaveGridProject}
@@ -1025,18 +1142,28 @@ export default function App() {
         autoSaveStatus={autoSaveStatus}
       />
 
-      {/* Module 1: Creator (Pixel Canvas, Palette, Filters, Procedural Generator) */}
-      {activeModule === 'creator' && (
+      {/* Module 1: Creator (Kept mounted to preserve layers, bones, frames and undo stack) */}
+      <div
+        className="flex-1 flex flex-col h-full overflow-hidden"
+        style={{ display: activeModule === 'creator' ? 'flex' : 'none' }}
+      >
         <CreatorModule
           onSendToAnimator={handleImportFromCreator}
           editingSourceFrame={editingSourceFrame}
           onCommitFrameToSheet={handleCommitFrameToSheet}
           onCancelEditFrame={handleCancelEditFrame}
+          onCreatorChange={handleCreatorChange}
+          initialCreatorData={loadedCreatorData}
+          externalImportFile={creatorImportFile}
+          onClearExternalImportFile={() => setCreatorImportFile(null)}
         />
-      )}
+      </div>
 
-      {/* Module 2: Animator (3-Column Slicing Studio & Godot SpriteFrames Dock) */}
-      {activeModule === 'animator' && (
+      {/* Module 2: Animator (Kept mounted to preserve slicing canvas and playback) */}
+      <div
+        className="flex-1 flex flex-col h-full overflow-hidden"
+        style={{ display: activeModule === 'animator' ? 'flex' : 'none' }}
+      >
         <AnimatorModule
           imageSrc={imageSrc}
           imageDimensions={imageDimensions}
@@ -1085,7 +1212,7 @@ export default function App() {
           onFrameIndexChange={setPlaybackFrameIndex}
           onEditInCreator={handleStartEditFrameInCreator}
         />
-      )}
+      </div>
 
       {/* Module 3: Scene 3D (Interactive WebGL Playground with Billboard Character) */}
       {activeModule === 'scene' && (

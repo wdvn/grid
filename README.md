@@ -204,20 +204,29 @@ Module chuyên sâu về hoạt ảnh 2D và máy trạng thái hoạt họa chu
 
 ---
 
-### 💾 Quản Lý Dự Án & Tự Động Phục Hồi (Unified Project File & Auto-Save)
+---
+
+### 💾 Quản Lý Dự Án Hợp Nhất & Tự Động Phục Hồi (Unified Project File & Auto-Save)
 
 - **File Dự Án Hợp Nhất G.R.I.D. (`.grid` / `.grid.json`)**:
   - Lưu trữ và phục hồi toàn diện mọi khía cạnh của studio trong một file duy nhất:
-    - **Creator**: Toàn bộ các layer, frame, cấu trúc xương rig và tư thế pose.
+    - **Creator**: Toàn bộ các layer, frame, cấu trúc xương rig, tư thế pose, kích thước canvas, và bảng màu (tất cả cel layer canvas được chuyển đổi tự động sang PNG nhúng Base64).
     - **Animator**: Toàn bộ các sprite sheet (ảnh nhúng Base64 nguyên gốc), danh sách frame đã cắt, clips hoạt họa Godot SpriteFrames và đồ thị trạng thái Mecanim.
     - **Scene 3D**: Cấu hình môi trường 3D sandbox.
   - Các nút `Open .grid` và `Save .grid` luôn sẵn sàng ngay trên thanh Header studio (`Ctrl + S` / `Ctrl + O`).
+- **Bảo Toàn Trạng Thái Tuyệt Đối Khi Chuyển Tab (Persistent Module DOM)**:
+  - Chuyển đổi qua lại tức thì giữa **Creator (Phím 1)**, **Animator (Phím 2)** và **Scene 3D (Phím 3)** mà không bao giờ bị unmount hoặc reset mất tiến độ vẽ, lớp layer, lịch sử Undo hay cấu trúc xương.
+- **Kéo Thả File Toàn Cục Thông Minh (Global Drag & Drop)**:
+  - Kéo thả bất kỳ file nào từ máy tính vào cửa sổ trình duyệt để tự động nhận diện và định tuyến:
+    - File `.grid` hoặc `.grid.json`: Mở và nạp tức thì toàn bộ dự án 3 module.
+    - File `.json` Atlas: Mở hộp thoại `Import Atlas` (TexturePacker, Phaser, Aseprite).
+    - File ảnh (`.png`, `.jpg`, `.webp`): Nếu đang ở Creator, mở hộp thoại `Import Sheet` để cắt frame; nếu đang ở Animator, thêm ngay vào danh sách Sheet tabs.
 - **Hệ Thống Tự Động Lưu Trữ (IndexedDB Auto-Save)**:
-  - Cơ chế tự động lưu ngầm (Debounced Auto-Save 2.5s) vào IndexedDB / LocalStorage mỗi khi có thay đổi.
+  - Cơ chế tự động lưu ngầm (Debounced Auto-Save 2.5s) vào IndexedDB / LocalStorage mỗi khi có thay đổi trên cả Creator lẫn Animator.
   - Chấm tròn trạng thái trên Header hiển thị trực quan: Đang lưu (vàng) / Đã lưu an toàn (xanh lục).
 - **Phục Hồi Sự Cố Thông Minh (Crash Recovery)**:
   - Khi mở lại studio sau khi đóng tab hoặc gặp sự cố bất ngờ, banner phục hồi sẽ tự động xuất hiện: `Khôi phục phiên làm việc trước?` kèm thời gian lưu gần nhất.
-  - Nhấn `Khôi phục` để lập tức lấy lại toàn bộ tiến độ làm việc mà không làm mất bất kỳ sprite hay cấu hình animation nào.
+  - Nhấn `Khôi phục` để lập tức lấy lại toàn bộ tiến độ làm việc của cả 3 Module.
 
 ---
 
@@ -234,6 +243,7 @@ Module chuyên sâu về hoạt ảnh 2D và máy trạng thái hoạt họa chu
 ## 📦 Xuất & Nhập Tài Nguyên (Import & Export)
 
 - **Gửi trực tiếp Creator sang Animator**: Nhấn nút `Send to Animator` ở Creator Module để tự động chuyển toàn bộ dải frame sang Animator cắt sheet và thiết lập timeline.
+- **Đồng bộ kích thước Canvas khi Import Frame**: Khi chọn `+1 Timeline` để thêm frame mới vào dự án, khung hình tự động căn giữa chuẩn xác theo kích thước studio hiện tại, chống lệch tọa độ và vỡ bố cục pixel editor.
 - **Import Sheet Atlas**: Hỗ trợ metadata từ **TexturePacker** (Hash & Array), **Phaser 3**, **Aseprite** (kèm `frameTags`), **Unity Sprite Atlas**.
 - **Export Engine Data**:
   - **Unity Mecanim**: Xuất file `.controller` tương thích Unity Animator Controller 2D BlendTree.
