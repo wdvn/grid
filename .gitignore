@@ -26,3 +26,7 @@ dist-ssr
 # Assets
 assets/
 public/assets/
+
+# Zig cache & build output
+.zig-cache/
+zig-out/

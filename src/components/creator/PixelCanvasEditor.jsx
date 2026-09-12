@@ -77,10 +77,20 @@ export function PixelCanvasEditor({
   onResetPose,
   showBonesOverlay = true,
   onToggleBonesOverlay,
-  onSelectLayer
+  onSelectLayer,
+  onOpenAutoRig
 }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
+
+  // ⚡ Lazy load Zig WASM Core on demand when entering Rig Mode (Zero bundle bloat)
+  useEffect(() => {
+    if (editorMode === 'rig') {
+      import('../../core/rig2d').then(({ initRig }) => {
+        initRig().catch(() => {});
+      });
+    }
+  }, [editorMode]);
   const onionCanvasRef = useRef(null);
   const overlayCanvasRef = useRef(null);
   const previewCanvasRef = useRef(null);
@@ -1577,6 +1587,16 @@ export function PixelCanvasEditor({
               >
                 <Sparkles size={11} />
                 <span>⚡ Bake to New Frame</span>
+              </button>
+
+              {/* Magic Auto-Rig from Sketch CTA */}
+              <button
+                onClick={onOpenAutoRig}
+                className="h-6 px-2.5 rounded bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-[10px] flex items-center gap-1 shadow-md shadow-purple-500/20 transition-all whitespace-nowrap"
+                title="✨ Magic Auto-Rig from Sketch: Automatically detect character bounds and 17 joints!"
+              >
+                <Sparkles size={11} className="text-amber-300" />
+                <span>✨ Magic Auto-Rig</span>
               </button>
             </div>
           )}

@@ -19,9 +19,11 @@ export function ImportSheetModal({
   currentStudioResolution = { w: 96, h: 96 },
   onConfirmImport
 }) {
-  if (!isOpen || !fileData) return null;
-
-  const { img, fileName, naturalW, naturalH, detected } = fileData;
+  const img = fileData?.img;
+  const fileName = fileData?.fileName;
+  const naturalW = fileData?.naturalW || 96;
+  const naturalH = fileData?.naturalH || 96;
+  const detected = fileData?.detected;
 
   // Slicing Mode: 'count' (cols & rows) | 'size' (cellW & cellH)
   const [mode, setMode] = useState('count');
@@ -187,6 +189,8 @@ export function ImportSheetModal({
       onClose();
     }
   };
+
+  if (!isOpen || !fileData) return null;
 
   return (
     <div

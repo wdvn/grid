@@ -11,6 +11,11 @@ import {
 import { BlenderPropertiesPanel } from './BlenderPropertiesPanel';
 import { PixelCanvasEditor } from './PixelCanvasEditor';
 import { ImportSheetModal } from './ImportSheetModal';
+
+// ⚡ Lazy load Magic Auto-Rig modal to keep initial bundle ultra-light
+const MagicAutoRigModal = React.lazy(() =>
+  import('./MagicAutoRigModal').then((m) => ({ default: m.MagicAutoRigModal }))
+);
 import { detectBestSheetGrid } from '../../utils/sheetSlicer';
 import {
   applyPixelation,
@@ -43,6 +48,7 @@ export function CreatorModule({
   // Import Sprite Sheet Modal state
   const [importModalData, setImportModalData] = useState(null);
   const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
+  const [isAutoRigModalOpen, setIsAutoRigModalOpen] = useState(false);
 
   const [activeColor, setActiveColor] = useState('#3b82f6');
   const [activePaletteId, setActivePaletteId] = useState('pico8');
@@ -927,6 +933,55 @@ export function CreatorModule({
     setTimeout(() => setNotification(null), 1500);
   };
 
+  const handleApplyAutoRigSkeleton = (newBones) => {
+    if (!currentFrame) return;
+    setEditorMode('rig');
+    handleUpdateBones(newBones);
+    setNotification('✨ Magic Auto-Rig skeleton generated & applied!');
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  const handleBakeMotionFrames = (bakedFramesList) => {
+    if (!bakedFramesList || bakedFramesList.length === 0) return;
+
+    const newFramesToAdd = bakedFramesList.map((bf, idx) => {
+      const layerId = `layer_motion_${Date.now()}_${idx}`;
+      return {
+        id: `frame_${Date.now()}_${idx}`,
+        layers: [
+          {
+            id: layerId,
+            name: `Motion Frame ${idx + 1}`,
+            visible: true,
+            locked: false,
+            alphaLocked: false,
+            clipping: false,
+            blendMode: 'normal',
+            opacity: 1,
+            canvas: bf.canvas
+          }
+        ],
+        activeLayerId: layerId,
+        rig: {
+          preset: 'custom',
+          bones: bf.bones
+        },
+        compositeCanvas: bf.canvas,
+        canvas: bf.canvas
+      };
+    });
+
+    setFrames((prev) => {
+      const copy = [...prev];
+      copy.splice(activeFrameIndex + 1, 0, ...newFramesToAdd);
+      return copy;
+    });
+
+    setActiveFrameIndex(activeFrameIndex + 1);
+    setNotification(`⚡ Baked ${newFramesToAdd.length} motion frames to timeline!`);
+    setTimeout(() => setNotification(null), 3000);
+  };
+
   const handleBindLayerToBone = (boneId, layerId) => {
     if (!currentFrame || !currentFrame.rig?.bones) return;
     const updated = currentFrame.rig.bones.map((b) =>
@@ -1507,6 +1562,7 @@ export function CreatorModule({
             showBonesOverlay={showBonesOverlay}
             onToggleBonesOverlay={() => setShowBonesOverlay(!showBonesOverlay)}
             onSelectLayer={handleSelectLayer}
+            onOpenAutoRig={() => setIsAutoRigModalOpen(true)}
           />
         </div>
 
@@ -1557,6 +1613,7 @@ export function CreatorModule({
           onAutoSegmentToLayers={handleAutoSegmentToLayers}
           onBakePoseToNewFrame={handleBakePoseToNewFrame}
           onApplyPoseToCurrentFrame={handleApplyPoseToCurrentFrame}
+          onOpenAutoRig={() => setIsAutoRigModalOpen(true)}
         />
       </div>
 
@@ -1568,6 +1625,21 @@ export function CreatorModule({
         currentStudioResolution={{ w: resolutionW, h: resolutionH }}
         onConfirmImport={handleConfirmImport}
       />
+
+      {/* 4. Magic Auto-Rig from Sketch Modal (Loaded lazily on-demand) */}
+      {isAutoRigModalOpen && (
+        <React.Suspense fallback={null}>
+          <MagicAutoRigModal
+            isOpen={isAutoRigModalOpen}
+            onClose={() => setIsAutoRigModalOpen(false)}
+            currentCanvas={currentFrame?.compositeCanvas || currentFrame?.canvas}
+            resolutionW={resolutionW}
+            resolutionH={resolutionH}
+            onApplySkeleton={handleApplyAutoRigSkeleton}
+            onBakeMotionFrames={handleBakeMotionFrames}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }

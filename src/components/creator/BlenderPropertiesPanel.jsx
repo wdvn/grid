@@ -22,7 +22,8 @@ import {
   ChevronDown,
   Link,
   Combine,
-  Scissors
+  Scissors,
+  Wand2
 } from 'lucide-react';
 import { PALETTES } from '../../utils/pixelFilters';
 import { RIG_PRESETS, BLEND_MODES } from '../../utils/skeletonRig';
@@ -95,12 +96,22 @@ export function BlenderPropertiesPanel({
   onAutoBindLayers,
   onAutoSegmentToLayers,
   onBakePoseToNewFrame,
-  onApplyPoseToCurrentFrame
+  onApplyPoseToCurrentFrame,
+  onOpenAutoRig
 }) {
   // Blender-style Properties Tabs: 'layers' | 'rig' | 'color' | 'modifiers' | 'canvas' | 'generator'
   const [activeTab, setActiveTab] = useState('layers');
   const [editingLayerNameId, setEditingLayerNameId] = useState(null);
   const [editingNameValue, setEditingNameValue] = useState('');
+
+  // ⚡ Lazy load Zig WASM Core when entering Rig tab
+  useEffect(() => {
+    if (activeTab === 'rig' || editorMode === 'rig') {
+      import('../../core/rig2d').then(({ initRig }) => {
+        initRig().catch(() => {});
+      });
+    }
+  }, [activeTab, editorMode]);
 
   const currentPalette = PALETTES[activePaletteId] || PALETTES.pico8;
 
@@ -449,6 +460,16 @@ export function BlenderPropertiesPanel({
                 </button>
               </div>
             </div>
+
+            {/* ✨ MAGIC AUTO-RIG CTA */}
+            <button
+              onClick={onOpenAutoRig}
+              className="w-full h-8 rounded bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/25 transition-all whitespace-nowrap"
+              title="✨ Magic Auto-Rig from Sketch: Automatically detect character bounds and 17 joints!"
+            >
+              <Wand2 size={13} className="text-amber-300" />
+              <span>✨ Magic Auto-Rig from Sketch</span>
+            </button>
 
             {/* ⚡ PRIMARY CTA: Bake Pose to New Frame */}
             <div className="flex flex-col gap-1 p-2 bg-gradient-to-b from-amber-500/10 to-slate-950/60 rounded border border-amber-500/30">
