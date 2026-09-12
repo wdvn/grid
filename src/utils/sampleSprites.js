@@ -1,4 +1,5 @@
 // Utility to generate and load sample sprite sheets for quick testing
+import { createColonistSpriteSheetStrip } from './colonistAsset';
 
 export function createFoxSpritePreset(type = 'fox_run') {
   if (type === 'fox_run') {
@@ -251,6 +252,10 @@ export function createFullFoxCharacterSuite() {
 }
 
 export function createSampleSpriteSheet(type = 'pixel_hero') {
+  if (type === 'cosmo_colonist' || type === 'colonist') {
+    return createColonistSpriteSheetStrip(96, 96);
+  }
+
   if (type.startsWith('fox_')) {
     return createFoxSpritePreset(type);
   }

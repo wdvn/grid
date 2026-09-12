@@ -159,6 +159,19 @@ Hộp thoại Import Sprite Sheet đa năng hỗ trợ nạp tài nguyên từ f
 - **Dithering Engine**: Không dither, Floyd-Steinberg, Bayer 4×4, Bayer 8×8.
 - **Pixel Outline**: Tạo viền pixel tự động (Đen, Trắng, Vàng, Cyan, Đỏ).
 - **Procedural Presets**:
+  - `🧑‍🚀 Cosmo Colonist`: Nhân vật phi hành gia sinh tồn mô-đun chuẩn phong cách Cutout Puppet độ phân giải $96\times96\text{px}$:
+    - **Cấu trúc 5 Layer chuyên biệt**:
+      1. `Backpack & Life Support`: Bình dưỡng khí sinh tồn gắn sau lưng kèm đồng hồ đo áp suất, van điều áp, bóng tóc sau gáy và bóng tiếp xúc mặt đất.
+      2. `Legs & Boots`: Quần jumpsuit dày dặn kèm đệm đầu gối và ủng từ tính bảo hộ chống va đập bọc mũi màu cam cảnh báo an toàn.
+      3. `Torso & Jumpsuit`: Thân áo liền quần cyan chịu lực, cổ đệm trắng gắn vi mạch giám sát sinh hiệu với đèn LED trạng thái (xanh lá an toàn / đỏ nhấp nháy khi nguy cấp), thắt lưng công cụ đa năng kèm khóa kim loại vàng.
+      4. `Head & Face`: Khuôn mặt phong cách chibi má hồng biểu cảm, mái tóc màu hạt dẻ bồng bềnh và hệ thống mắt/miệng động biến đổi theo trạng thái (thư thái, cười tươi, nheo mắt tập trung, hoảng loạn há miệng kêu cứu).
+      5. `Arms & Mining Tool`: Cánh tay áo bảo hộ kèm găng tay trắng thao tác cuốc laser khai thác địa chất phát tia plasma cyan rực rỡ và các hạt tia lửa sinh động.
+    - **4 Cử động Hoạt ảnh Tích hợp sẵn (Animation Actions)**:
+      - `Frame 0 (Idle_Breathe)`: Hơi thở thư thái, nhịp ngực bồng bềnh, cầm cuốc nghỉ ngơi tự nhiên.
+      - `Frame 1 (Trot_Walk)`: Bước chạy lon ton, hai chân so le nhịp nhàng, cuốc vung theo quán tính chuyển động.
+      - `Frame 2 (Work_Dig)`: Thế đứng choãi chân bám trụ vững chãi, hai tay vung cuốc đập mạnh xuống mặt đất, phát ra tia plasma và tia lửa va chạm kèm giọt mồ hôi nỗ lực.
+      - `Frame 3 (Stress_Gasp)`: Tình huống sinh tồn khẩn cấp kiểu hoạt hình hài hước—hai tay vung loạn xạ trên đầu, mắt trợn tròn, miệng há to hít dưỡng khí, giọt mồ hôi hoảng sợ bay tứ phía.
+    - **Tự động gán xương (Auto-Bind Skeleton Rig)**: Tự động gắn kết 100% các layer với khung xương Biped (`Head`, `Torso`, `Arm (Right)`, `Arm (Left)`, `Leg (Left)`, `Leg (Right)`, `Root`) qua lõi Zig WASM, sẵn sàng nướng pose mới (`Bake Pose`) hoặc chuyển tiếp sang Animator và Scene 3D Billboard.
   - `Knight HD`: Nhân vật hiệp sĩ 5 layer phân tách sẵn (`Cape & Shadow`, `Legs`, `Torso`, `Head`, `Arms & Weapon`) gắn sẵn khung xương Biped.
   - `Emerald Slime`: Slime nảy chuyển động nhịp nhàng.
   - `Gold Coin`: Đồng xu vàng xoay 3D.

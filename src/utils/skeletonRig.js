@@ -953,11 +953,12 @@ export function autoBindLayersToBones(layers = [], bones = []) {
         (boneKey.includes('bodylower') && (layerKey.includes('lower') || layerKey.includes('bottom'))) ||
         (boneKey.includes('tail') && layerKey.includes('tail')) ||
         (boneKey.includes('antenna') && (layerKey.includes('antenna') || layerKey.includes('horn') || layerKey.includes('whisker'))) ||
-        (boneKey.includes('torso') && (layerKey.includes('torso') || layerKey.includes('body'))) ||
-        (boneKey.includes('arml') && (layerKey.includes('arml') || layerKey.includes('leftarm'))) ||
-        (boneKey.includes('armr') && (layerKey.includes('armr') || layerKey.includes('rightarm') || layerKey.includes('weapon') || layerKey.includes('sword'))) ||
-        (boneKey.includes('legl') && (layerKey.includes('legl') || layerKey.includes('leftleg'))) ||
-        (boneKey.includes('legr') && (layerKey.includes('legr') || layerKey.includes('rightleg')))
+        (boneKey.includes('torso') && (layerKey.includes('torso') || layerKey.includes('body') || layerKey.includes('suit') || layerKey.includes('jumpsuit'))) ||
+        (boneKey.includes('arml') && (layerKey.includes('arml') || layerKey.includes('leftarm') || (layerKey.includes('arm') && !layerKey.includes('armr') && !layerKey.includes('weapon') && !layerKey.includes('tool')))) ||
+        (boneKey.includes('armr') && (layerKey.includes('armr') || layerKey.includes('rightarm') || layerKey.includes('weapon') || layerKey.includes('sword') || layerKey.includes('tool') || layerKey.includes('arm'))) ||
+        (boneKey.includes('legl') && (layerKey.includes('legl') || layerKey.includes('leftleg') || layerKey.includes('leg') || layerKey.includes('boot'))) ||
+        (boneKey.includes('legr') && (layerKey.includes('legr') || layerKey.includes('rightleg') || layerKey.includes('leg') || layerKey.includes('boot'))) ||
+        (boneKey.includes('root') && (layerKey.includes('root') || layerKey.includes('pelvis') || layerKey.includes('backpack') || layerKey.includes('cape') || layerKey.includes('shadow')))
       );
     });
 

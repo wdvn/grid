@@ -185,6 +185,23 @@ export function Header({
 
             <div className="h-px bg-white/10 my-1" />
 
+            {/* Cosmo Colonist (Modular 5-Layer HD Character) */}
+            <button
+              onClick={() => handleSelectSample(createSampleSpriteSheet('cosmo_colonist'))}
+              className="dropdown-item"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-base">🧑‍🚀</span>
+                <div className="flex flex-col">
+                  <span className="text-slate-200 font-medium">Cosmo Colonist</span>
+                  <span className="text-[10px] text-emerald-400 font-semibold">Modular HD Puppet (4 Actions)</span>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">
+                384×96 (4f)
+              </span>
+            </button>
+
             {/* Pixel Hero */}
             <button
               onClick={() => handleSelectSample(createSampleSpriteSheet('pixel_hero'))}

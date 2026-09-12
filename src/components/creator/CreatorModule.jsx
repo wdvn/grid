@@ -24,6 +24,10 @@ import {
   applyAdjustments
 } from '../../utils/pixelFilters';
 import {
+  createColonistLayersForFrame,
+  COLONIST_FRAME_NAMES
+} from '../../utils/colonistAsset';
+import {
   RIG_PRESETS,
   scaleBonesToResolution,
   compositeLayers,
@@ -206,7 +210,20 @@ export function CreatorModule({
       const cx = targetW / 2;
       const cy = targetH / 2;
 
-      if (presetType === 'knight' || presetType === 'hero') {
+      if (presetType === 'colonist' || presetType === 'cosmo') {
+        // High-Detail Cosmo Colonist with 5 dedicated functional layers matching skeletal rig!
+        setAssetName(`Cosmo_Colonist_${targetW}x${targetH}`);
+        const layers = createColonistLayersForFrame(i, targetW, targetH);
+        const frameName = `colonist_${COLONIST_FRAME_NAMES[i] || i}`;
+        const colonistFrame = createFrameFromLayers(
+          frameName,
+          layers,
+          'biped',
+          targetW,
+          targetH
+        );
+        newFrames.push(colonistFrame);
+      } else if (presetType === 'knight' || presetType === 'hero') {
         // High-Detail Armored Knight with pre-separated body layers!
         setAssetName(`Pixel_Knight_HD_${targetW}x${targetH}`);
         const bob = i % 2 === 0 ? 0 : -Math.floor(1.5 * s);
@@ -488,7 +505,7 @@ export function CreatorModule({
       setNotification(`Đã nạp dự án Creator "${initialCreatorData.assetName || 'Project'}"!`);
       setTimeout(() => setNotification(null), 2500);
     } else if (frames.length === 0) {
-      generateProceduralPreset('knight', 96, 96);
+      generateProceduralPreset('colonist', 96, 96);
     }
   }, [editingSourceFrame, initialCreatorData]);
 

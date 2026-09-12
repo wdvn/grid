@@ -1025,6 +1025,7 @@ export function BlenderPropertiesPanel({
               Procedural Sprite Presets:
             </span>
             {[
+              { id: 'colonist', icon: '🧑‍🚀', name: 'Cosmo Colonist', desc: '5 Layers + Rig (4f)' },
               { id: 'knight', icon: '⚔️', name: 'Knight HD', desc: '5 Layers + Rig (4f)' },
               { id: 'slime', icon: '🟢', name: 'Emerald Slime', desc: 'Bouncing (4f)' },
               { id: 'coin', icon: '🪙', name: 'Gold Coin', desc: 'Rotating (6f)' },
