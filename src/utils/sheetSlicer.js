@@ -251,3 +251,108 @@ export function sliceImageIntoFrames(imgElement, options = {}) {
 
   return frames;
 }
+
+/**
+ * Auto-crop alpha boundary: finds bounding box of non-transparent pixels in imgElement or given box
+ */
+export function autoCropAlphaBox(imgElement, initialBox = null, alphaThreshold = 10) {
+  const imgW = imgElement.naturalWidth || imgElement.width;
+  const imgH = imgElement.naturalHeight || imgElement.height;
+  if (!imgW || !imgH) return initialBox || { x: 0, y: 0, w: 96, h: 96 };
+
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = imgW;
+  tempCanvas.height = imgH;
+  const ctx = tempCanvas.getContext('2d');
+  ctx.drawImage(imgElement, 0, 0);
+
+  const startX = Math.max(0, Math.min(imgW - 1, initialBox ? Math.floor(initialBox.x) : 0));
+  const startY = Math.max(0, Math.min(imgH - 1, initialBox ? Math.floor(initialBox.y) : 0));
+  const rawEndX = initialBox ? Math.ceil(initialBox.x + initialBox.w) : imgW;
+  const rawEndY = initialBox ? Math.ceil(initialBox.y + initialBox.h) : imgH;
+  const endX = Math.max(startX + 1, Math.min(imgW, rawEndX));
+  const endY = Math.max(startY + 1, Math.min(imgH, rawEndY));
+  const scanW = endX - startX;
+  const scanH = endY - startY;
+
+  const imgData = ctx.getImageData(startX, startY, scanW, scanH);
+  const data = imgData.data;
+
+  let minX = scanW;
+  let minY = scanH;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < scanH; y++) {
+    for (let x = 0; x < scanW; x++) {
+      const idx = (y * scanW + x) * 4 + 3;
+      if (data[idx] > alphaThreshold) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX === -1 || maxY === -1) {
+    return initialBox || { x: 0, y: 0, w: Math.min(32, imgW), h: Math.min(32, imgH) };
+  }
+
+  return {
+    x: startX + minX,
+    y: startY + minY,
+    w: maxX - minX + 1,
+    h: maxY - minY + 1
+  };
+}
+
+/**
+ * Slice a single custom frame from image at specific bounding box
+ */
+export function sliceSingleFrame(imgElement, box, options = {}) {
+  const {
+    targetW = null,
+    targetH = null
+  } = options;
+
+  const imgW = imgElement.naturalWidth || imgElement.width;
+  const imgH = imgElement.naturalHeight || imgElement.height;
+
+  const cropX = Math.max(0, Math.min(imgW - 1, Math.round(box.x)));
+  const cropY = Math.max(0, Math.min(imgH - 1, Math.round(box.y)));
+  const cropW = Math.max(1, Math.min(imgW - cropX, Math.round(box.w)));
+  const cropH = Math.max(1, Math.min(imgH - cropY, Math.round(box.h)));
+
+  const finalW = targetW || cropW;
+  const finalH = targetH || cropH;
+
+  const frameCanvas = document.createElement('canvas');
+  frameCanvas.width = finalW;
+  frameCanvas.height = finalH;
+  const ctx = frameCanvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  if (targetW && targetH && (targetW !== cropW || targetH !== cropH)) {
+    // If target studio resolution specified and different from cropped box, center it neatly
+    const destX = Math.floor((targetW - cropW) / 2);
+    const destY = Math.floor((targetH - cropH) / 2);
+    ctx.drawImage(imgElement, cropX, cropY, cropW, cropH, destX, destY, cropW, cropH);
+  } else {
+    ctx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, finalW, finalH);
+  }
+
+  return {
+    id: `frame_${Date.now()}_single`,
+    canvas: frameCanvas,
+    sliceInfo: {
+      col: 0,
+      row: 0,
+      x: cropX,
+      y: cropY,
+      w: cropW,
+      h: cropH
+    }
+  };
+}
+

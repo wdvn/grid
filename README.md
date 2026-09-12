@@ -127,7 +127,25 @@ Tính năng tạo xương tự động từ bản vẽ phác thảo / sprite pix
      - Nút **`Apply Skeleton to Rig`**: Ghim bộ xương vừa hiệu chỉnh vào nhân vật trên Creator để tiếp tục tùy biến thủ công.
      - Nút **`Bake Motion to Timeline`**: Tự động sinh chuỗi 4–8 frame cử động nướng sẵn vào Timeline filmstrip của Creator!
 
-#### 6. Bảng So Sánh Hiệu Năng Skinning (Performance Benchmark)
+#### 6. ✂️ Import & Slice Sprite Sheet (Cắt Lưới Tự Động & Kéo Chọn 1 Frame Tùy Chỉnh)
+Hộp thoại Import Sprite Sheet đa năng hỗ trợ nạp tài nguyên từ file ngoài hoặc thư viện asset mẫu:
+- **Chế độ 1: Cắt Lưới Đa Frame (Grid Slicing)**:
+  - Tự động nhận diện lưới chia theo Hàng × Cột hoặc Kích thước pixel ô (`cellW × cellH`).
+  - Gợi ý kích thước thông minh (Candidates) từ tỷ lệ khung hình (`16×16`, `32×32`, `48×48`, `96×96`, GCD).
+  - Tự động bỏ qua các ô trong suốt rỗng (`Skip empty transparent cells`).
+  - Cho phép nhấp chọn trực tiếp bất kỳ ô nào trên canvas để xem thông số và nút thao tác nhanh `⚡ Import Frame Này`.
+- **Chế độ 2: Kéo Chọn 1 Frame Duy Nhất (Single Frame Drag & Crop)**:
+  - **Kéo thả chuột tự do trên Canvas**: Giữ chuột trái và kéo rê chuột trực tiếp trên ảnh sprite sheet để khoanh vùng trích xuất đúng 1 frame mong muốn.
+  - **Lớp phủ làm mờ tiêu điểm (Dimmed Overlay)**: Tự động làm tối các vùng ảnh xung quanh, làm nổi bật khung chọn với viền neon Cyan `#06b6d4`, 4 tay nắm góc chữ L và nhãn kích thước pixel thời gian thực (`W × H px`).
+  - **Thumbnail xem trước trực tiếp (Live Cropped Preview)**: Hiển thị ngay lập tức sprite đã cắt trên nền caro trong suốt kèm tọa độ `X, Y, W, H`.
+  - **Nút `🎯 Auto-Crop (Bám Viền Pixel)`**: Thuật toán quét kênh alpha tự động thu nhỏ khung chọn bám khít từng pixel của nhân vật, loại bỏ hoàn toàn các khoảng trắng/trong suốt thừa.
+  - **Tọa độ thủ công & Phím tắt kích thước**: Nhập trực tiếp tọa độ `X, Y, W, H` hoặc chọn nhanh các kích thước chuẩn (`16×16`, `24×24`, `32×32`, `48×48`, `64×64`, `96×96`).
+  - **Tùy chọn đích đến linh hoạt (Destination Target)**:
+    - `📌 Thêm vào Timeline (+1 Frame)`: Ghép nối frame vừa cắt vào cuối animation timeline hiện có mà không làm mất các frame cũ.
+    - `🆕 Tạo Project Mới`: Đặt frame vừa chọn làm frame chính và tự động điều chỉnh độ phân giải canvas theo frame.
+  - **Kích thước khung Canvas**: Giữ kích thước gốc của frame đã crop hoặc căn giữa tự động vào độ phân giải Studio hiện tại.
+
+#### 7. Bảng So Sánh Hiệu Năng Skinning (Performance Benchmark)
 | Chỉ Số / Môi Trường | JavaScript Skinning (Trước) | Zig WASM Core (Hiện Tại) | Cải Thiện |
 | :--- | :--- | :--- | :--- |
 | **Kích thước Module** | ~35 KB (JS) | **16.5 KB raw / 8.2 KB brotli** | **Giảm 53% dung lượng** |
@@ -136,7 +154,7 @@ Tính năng tạo xương tự động từ bản vẽ phác thảo / sprite pix
 | **Tốc độ khung hình (iPhone 12)** | ~30–42 FPS (giật lag khi kéo) | **Solid 60 FPS mượt mà** | **Mượt mà hoàn hảo** |
 | **Độ sắc nét Pixel Art** | Có nguy cơ nhòe / hở mạch | **Không nhòe, Nearest-Neighbor 100%** | **Chuẩn xác từng pixel** |
 
-#### 7. Bộ Lọc Đồ Họa & Preset Sinh Tự Động
+#### 8. Bộ Lọc Đồ Họa & Preset Sinh Tự Động
 - **Color Palettes**: Bảng màu kinh điển PICO-8, Game Boy, NES, Commodore 64, Cyberpunk Neon, Endesga 32,...
 - **Dithering Engine**: Không dither, Floyd-Steinberg, Bayer 4×4, Bayer 8×8.
 - **Pixel Outline**: Tạo viền pixel tự động (Đen, Trắng, Vàng, Cyan, Đỏ).

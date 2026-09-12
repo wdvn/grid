@@ -1147,23 +1147,33 @@ export function CreatorModule({
   };
 
   // Confirm and slice imported frames from modal into Creator
-  const handleConfirmImport = ({ frames: slicedList, resolutionW: newW, resolutionH: newH, assetName: newName }) => {
+  const handleConfirmImport = ({ frames: slicedList, resolutionW: newW, resolutionH: newH, assetName: newName, append = false }) => {
     if (!slicedList || slicedList.length === 0) return;
 
-    setResolutionW(newW);
-    setResolutionH(newH);
+    if (!append) {
+      setResolutionW(newW);
+      setResolutionH(newH);
+    }
 
     const detectedPreset = detectPresetFromFilename(newName);
 
+    const targetW = append ? resolutionW : newW;
+    const targetH = append ? resolutionH : newH;
+
     const formattedFrames = slicedList.map((f, i) =>
-      createSingleLayerFrame(`import_${Date.now()}_${i}`, f.canvas, detectedPreset, newW, newH)
+      createSingleLayerFrame(`import_${Date.now()}_${i}`, f.canvas, detectedPreset, targetW, targetH)
     );
 
-    setFrames(formattedFrames);
-    setActiveFrameIndex(0);
-    if (newName) setAssetName(newName);
-
-    setNotification(`Imported ${formattedFrames.length} frames with ${RIG_PRESETS[detectedPreset]?.name || detectedPreset} Rig!`);
+    if (append && frames.length > 0) {
+      setFrames((prev) => [...prev, ...formattedFrames]);
+      setActiveFrameIndex(frames.length);
+      setNotification(`⚡ Đã thêm ${formattedFrames.length} frame mới vào Timeline!`);
+    } else {
+      setFrames(formattedFrames);
+      setActiveFrameIndex(0);
+      if (newName) setAssetName(newName);
+      setNotification(`Imported ${formattedFrames.length} frames with ${RIG_PRESETS[detectedPreset]?.name || detectedPreset} Rig!`);
+    }
     setTimeout(() => setNotification(null), 3500);
   };
 
@@ -1623,6 +1633,7 @@ export function CreatorModule({
         onClose={() => setImportModalData(null)}
         fileData={importModalData}
         currentStudioResolution={{ w: resolutionW, h: resolutionH }}
+        existingFramesCount={frames.length}
         onConfirmImport={handleConfirmImport}
       />
 
