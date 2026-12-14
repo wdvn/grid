@@ -41,7 +41,7 @@
 - Checklist Stage 3 §4: tất cả tick.
 
 ### Stage 4
-- Nạp BVH → retarget `mixamorig:` vào knight armature → **Foot IK** (2 empty + pole, blend FK/IK) → squash-stretch nhẹ → **BAKE** → `snap_rotation.py` (ROT_SNAP=2.0) → export `assets/knight_walk_baked.glb`.
+- Nạp BVH → retarget `mixamorig:` vào knight armature → **Foot IK** (2 empty + pole, blend FK/IK) → squash-stretch nhẹ → **BAKE** → snap rotation (script trong `docs/04_retarget_physics.md` §5.2, ROT_SNAP=2.0) → export `assets/knight_walk_baked.glb`.
 - QC: chân không trượt, rotation snap, linear interp.
 
 ### Stage 5 (Godot)

@@ -73,7 +73,35 @@ Biến clip video thành **keyframe rotations per bone** (FK) để Stage 4 reta
 
 ### 3.5 Export
 1. `File → Export → glTF/BVH` → `mocap/<character>_<clip_name>.bvh`.
-2. Hoặc export JSON (script Python, xem `templates/blender_mocap_export.py`).
+2. Hoặc export JSON (script Python, paste vào Blender console):
+
+```python
+# blender_mocap_export.py — export action -> JSON keyframes (chạy trong Blender Python console)
+import bpy, json, math
+ARMATURE, ACTION_NAME, OUT_PATH = "Armature", "Action", "//mocap_export.json"
+
+def export_action():
+    arm, action = bpy.data.objects.get(ARMATURE), bpy.data.actions.get(ACTION_NAME)
+    if not arm or not action:
+        print(f"!!! thieu armature '{ARMATURE}' hoac action '{ACTION_NAME}'"); return
+    fps, f_start, f_end = bpy.context.scene.render.fps, *action.frame_range
+    frames, bones = [], []
+    for fc in action.fcurves:                      # bones.X.rotation_euler[0]
+        p = fc.data_path.split(".")
+        if len(p) >= 3 and p[1] == "bones": bones.append(p[2])
+    for f in range(int(f_start), int(f_end) + 1):
+        rot = {}
+        for b in bones:
+            pe = arm.data.bones[b].pose.bones[b]
+            e = [math.degrees(x) for x in pe.rotation_euler]
+            rot[b] = [round(e[0],2), round(e[1],2), round(e[2],2)]
+        frames.append({"t": f-int(f_start), "rot": rot,
+                       "pos": [round(v,4) for v in arm.delta_location]})
+    json.dump({"fps":fps,"duration":(int(f_end)-int(f_start))/fps,"bones":bones,"frames":frames},
+              open(OUT_PATH,"w"), indent=2)
+    print(f"OK: {len(frames)} frames, {len(bones)} bones -> {OUT_PATH}")
+export_action()
+```
 
 ## 4. JSON format (nếu export thay vì BVH)
 ```json

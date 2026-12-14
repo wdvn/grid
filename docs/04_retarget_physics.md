@@ -91,8 +91,34 @@ Play → chân không trượt, không phồng ở đầu gối (pole target đ�
 ### 5.2 Snap pixel-art (anti-jitter)
 - Pixel-art không tha thứ jitter sub-pixel. Sau bake:
   1. Chọn keyframes → `Animation Editor → Keyframe Interpolation: Linear` (không Bezier).
-  2. **Snap rotation**: Python script (xem `templates/snap_rotation.py`): mọi rotation → nearest 2° hoặc 5°.
-  3. **Snap position**: nearest 1 unit (hoặc pixel density unit).
+  2. **Snap rotation + position** bằng script (paste vào Blender Python console, chỉnh `ROT_SNAP`/`POS_SNAP`):
+
+```python
+# snap_rotation.py — snap rotation/position cho pixel-art (chạy Blender Python console, SAU bake TRƯỚC export GLB)
+import bpy, math
+ROT_SNAP_DEG = 2.0    # idle 2.0 / motion manh 5.0
+POS_SNAP     = 0.01   # pixel density 4x -> 0.01 ~ nua pixel
+ACTION_NAME  = "Action"
+
+def snap_action():
+    action = bpy.data.actions.get(ACTION_NAME)
+    if not action:
+        print(f"!!! Khong tim thay action '{ACTION_NAME}'"); return
+    f_start, f_end = action.frame_range
+    for f in range(int(f_start), int(f_end) + 1):
+        for fc in action.fcurves:
+            for key in fc.keyframe_points:
+                co = key.co
+                if "location" in fc.data_path:
+                    co[1] = round(co[1]/POS_SNAP)*POS_SNAP
+                elif "rotation" in fc.data_path:
+                    co[1] = round(math.degrees(co[1])/ROT_SNAP_DEG)*ROT_SNAP_DEG*math.pi/180.0
+                    key.interpolation = "LINEAR"      # pixel-art crisp, khong Bezier
+    print(f"OK: snap {ACTION_NAME} rot->{ROT_SNAP_DEG}deg pos->{POS_SNAP} (linear)")
+snap_action()
+```
+
+  3. Snap position: nearest pixel-density unit (đã trong script trên, `POS_SNAP`).
 - Check: play → không "rung" ở pose hold (idle), không shimmer.
 
 ## 6. Export GLB (10 phút)

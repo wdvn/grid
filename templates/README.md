@@ -8,9 +8,9 @@
 | `bone_names.json` | Stage 4 (retarget) | Tên bone humanoid FK chuẩn + aliases (map mocam → rig) + IK targets |
 | `bone_names_monster.json` | Stage 3/4 (monster) | Armature template: quad 4-chân, spine chain, cánh + gait/flap |
 | `mocap_json.sample.json` | Stage 2 (mocap) | Sample JSON keyframes (2 frame minh họa format) |
-| `blender_mocap_export.py` | Stage 4 (export) | Script Blender: export action → JSON (retarget/mocap) |
-| `snap_rotation.py` | Stage 4 (bake) | Script Blender: snap rotation/position cho pixel-art (chống jitter) |
 | `godot_pixel_perfect.md` | Stage 5 (Godot) | Preset Pixel Perfect: node script, Project Settings, shader dither, shadow, state machine |
+
+> Script Blender (snap rotation / export mocap JSON) nằm trong `docs/02_mocap.md` §3.5 và `docs/04_retarget_physics.md` §5.2 (inline, copy-paste trong Blender), không tách file riêng.
 
 ## Quy ước
 - Snippet Python/GDScript trong đây là **minh họa tài liệu** (chạy trong Blender/Godot, không chạy standalone trong repo — đúng GEMINI §3 "no code").

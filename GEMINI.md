@@ -35,7 +35,7 @@ Mỗi pipeline stage có 1 trang, gồm:
 | `docs/06_qa_export.md` | QC flicker, shadow, build |
 | `docs/monster_notes.md` | Riêng: retarget monster (đổi số chân / đốt) |
 | `docs/example_walkthrough.md` | Ví dụ xuyên suốt (knight + wyrm) chạy đủ 7 stage |
-| `templates/` | JSON mocap, Blender Python snippets, Godot preset |
+| `templates/` | JSON mocap, bone names, Godot pixel-perfect preset (script Blender inline trong `docs/`) |
 
 ## 3. Quy tắc repo
 - **Không code** trong repo (chỉ snippet minh họa tài liệu).
