@@ -1,0 +1,51 @@
+{
+  "_note": "Template armature cho monster (nhiều chân / spine chain / cánh). Mỗi chân = FK chain riêng, parent Pelvis.",
+  "quad_4leg": {
+    "prefix": "",
+    "bones": [
+      "Pelvis",
+      "Spine",
+      "Neck",
+      "Head",
+      "leg_1_thigh", "leg_1_shin", "leg_1_foot",
+      "leg_2_thigh", "leg_2_shin", "leg_2_foot",
+      "leg_3_thigh", "leg_3_shin", "leg_3_foot",
+      "leg_4_thigh", "leg_4_shin", "leg_4_foot"
+    ],
+    "hierarchy": {
+      "Pelvis": ["Spine", "leg_1_thigh", "leg_2_thigh", "leg_3_thigh", "leg_4_thigh"],
+      "Spine": ["Neck"],
+      "Neck": ["Head"],
+      "leg_1_thigh": ["leg_1_shin"],
+      "leg_1_shin": ["leg_1_foot"],
+      "leg_2_thigh": ["leg_2_shin"],
+      "leg_2_shin": ["leg_2_foot"],
+      "leg_3_thigh": ["leg_3_shin"],
+      "leg_3_shin": ["leg_3_foot"],
+      "leg_4_thigh": ["leg_4_shin"],
+      "leg_4_shin": ["leg_4_foot"]
+    },
+    "gait": "diagonal_pair",
+    "foot_ik": ["leg_1_foot", "leg_2_foot", "leg_3_foot", "leg_4_foot"]
+  },
+  "spine_chain": {
+    "_note": "Rắn / rồng / sâu. N đốt, mỗi đốt 1 bone. Follow-through / Spline IK.",
+    "bones": ["Root", "Head", "Body1", "Body2", "Body3", "Body4", "Body5", "Tail"],
+    "hierarchy": {
+      "Root": ["Body1"],
+      "Body1": ["Body2"],
+      "Body2": ["Body3"],
+      "Body3": ["Body4"],
+      "Body4": ["Body5"],
+      "Body5": ["Tail"],
+      "Body1": ["Head"]
+    },
+    "spline_ik": true,
+    "follow_through_damping": 0.25
+  },
+  "winged": {
+    "_note": "Thêm cánh (flap). Phase L/R đối lập.",
+    "wing_bones": ["Wing_L_1", "Wing_L_2", "Wing_R_1", "Wing_R_2"],
+    "flap": { "type": "sine_driver", "phase_offset": 180, "freq_hz": 2.0, "amplitude_rad": 60 }
+  }
+}

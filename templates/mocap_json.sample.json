@@ -1,0 +1,10 @@
+{
+  "_note": "Sample JSON mocap (format Stage 2 §4). 2 frame minh họa, humanoid. Thay bằng output DeepMotion / blender_mocap_export.py.",
+  "fps": 30,
+  "duration": 10,
+  "bones": ["Hips","Spine","Chest","Neck","Head","LeftArm","LeftForeArm","RightArm","RightForeArm","LeftUpLeg","LeftLeg","RightUpLeg","RightLeg"],
+  "frames": [
+    { "t": 0, "rot": {"Hips":[0,0,0],"Spine":[2,0,-1],"Chest":[1,0,0.5],"Neck":[0,0,0],"Head":[0,0,0],"LeftArm":[5,0,2],"LeftForeArm":[0,0,0],"RightArm":[-5,0,-2],"RightForeArm":[0,0,0],"LeftUpLeg":[-3,0,0],"LeftLeg":[0,0,0],"RightUpLeg":[3,0,0],"RightLeg":[0,0,0]}, "pos":[0,0,0] },
+    { "t": 1, "rot": {"Hips":[0,0,1],"Spine":[2.5,0,-1.5],"Chest":[1.2,0,0.6],"Neck":[0,0,0],"Head":[0,0,-1],"LeftArm":[6,0,3],"LeftForeArm":[0,0,2],"RightArm":[-6,0,-3],"RightForeArm":[0,0,-2],"LeftUpLeg":[-4,0,0],"LeftLeg":[2,0,0],"RightUpLeg":[4,0,0],"RightLeg":[-2,0,0]}, "pos":[0.01,0,0] }
+  ]
+}
