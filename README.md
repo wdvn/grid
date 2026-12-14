@@ -42,6 +42,7 @@ Nhân vật không humanoid (số chân / đốt khác) → xem `[docs/monster_n
 | [docs/05_godot_pixel.md](docs/05_godot_pixel.md) | Stage 5 — Godot Pixel Perfect |
 | [docs/06_qa_export.md](docs/06_qa_export.md) | Stage 6 — QA & export |
 | [docs/monster_notes.md](docs/monster_notes.md) | Monster / non-humanoid |
+| [docs/example_walkthrough.md](docs/example_walkthrough.md) | Ví dụ xuyên suốt (knight + wyrm) |
 | [templates/](templates/) | File mẫu (JSON mocap, snippet Blender, preset Godot) |
 | [DECISIONS.md](DECISIONS.md) | Lịch sử quyết định (pivot, vì sao bỏ code) |
 

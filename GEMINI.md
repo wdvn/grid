@@ -34,6 +34,7 @@ Mỗi pipeline stage có 1 trang, gồm:
 | `docs/05_godot_pixel.md` | Godot 4 + Pixel Perfect, dithering, palette snap |
 | `docs/06_qa_export.md` | QC flicker, shadow, build |
 | `docs/monster_notes.md` | Riêng: retarget monster (đổi số chân / đốt) |
+| `docs/example_walkthrough.md` | Ví dụ xuyên suốt (knight + wyrm) chạy đủ 7 stage |
 | `templates/` | JSON mocap, Blender Python snippets, Godot preset |
 
 ## 3. Quy tắc repo
